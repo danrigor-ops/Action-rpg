@@ -569,7 +569,6 @@ func hurt() -> void:
 
 func _draw() -> void:
 	if title_screen:
-		draw_title()
 		return
 	draw_texture(room_background(), Vector2.ZERO)
 	draw_room_objects()
@@ -601,21 +600,6 @@ func label_at(position: Vector2, value: String, size: int = 10, color: Color = C
 func center_at(y: float, value: String, size: int, color: Color = CREAM) -> void:
 	var width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 	label_at(Vector2((384.0 - width) * 0.5, y), value, size, color)
-
-func draw_title() -> void:
-	draw_texture(BACKGROUNDS["lift"], Vector2.ZERO, Color(0.54, 0.49, 0.59))
-	for i in range(14):
-		var dot := Vector2(fposmod(19.0 + i * 31, 384.0), 198.0 - fposmod(time * (12.0 + i % 4) + i * 23, 167.0))
-		box(Rect2(dot.round(), Vector2(2, 2)), Color("#b7694e"))
-	box(Rect2(40, 37, 304, 145), Color("#251e2d"))
-	box(Rect2(43, 40, 298, 139), Color("#5a4145"))
-	box(Rect2(45, 42, 294, 135), Color("#251e2d"))
-	draw_tape(Vector2(192, 57), 2.0)
-	center_at(85, "THE LAST TAPE TO", 12, GOLD)
-	center_at(112, "GRIMHOLLOW", 30)
-	center_at(133, "Chapter 1  /  A Stranger in the Furnace", 10, MINT)
-	center_at(158, "Press E or Enter to start", 11)
-	center_at(204, "Melaka, 1997", 9, GOLD)
 
 func draw_tape(point: Vector2, scale_factor: float = 1.0) -> void:
 	box(Rect2(point - Vector2(8, 4) * scale_factor, Vector2(16, 8) * scale_factor), INK)

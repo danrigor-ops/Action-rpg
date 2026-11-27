@@ -48,19 +48,6 @@ var kraken_round := 0
 var kraken_state := "rest"
 var kraken_time := 0.8
 
-func _ready() -> void:
-	super._ready()
-	bind_key("start_empty_wells", KEY_3)
-
-func _input(event: InputEvent) -> void:
-	if title_screen and event.is_action_pressed("start_empty_wells") and not event.is_echo():
-		title_screen = false
-		forged = true
-		bridgehook = true
-		start_empty_wells()
-		return
-	super._input(event)
-
 func finish_chapter_two() -> void:
 	start_empty_wells()
 
@@ -320,12 +307,6 @@ func objective_text() -> String:
 		"read_memory": return "Look through the crown engine's test window."
 		"wells_complete": return "CHAPTER 3 COMPLETE  /  THE RESERVOIR NEEDS A REGULATOR"
 	return super.objective_text()
-
-func draw_title() -> void:
-	super.draw_title()
-	box(Rect2(53, 122, 278, 45), Color("#251e2d"))
-	center_at(134, "Chapters 1–3", 10, MINT)
-	center_at(157, "E  Start at Melaka    2  Ironwood Road    3  Empty Wells", 10)
 
 func draw_completion() -> void:
 	if chapter_three:

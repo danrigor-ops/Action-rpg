@@ -30,18 +30,6 @@ var feather_spring := false
 var spring_window := 0.0
 var rampart_open := false
 
-func _ready() -> void:
-	super._ready()
-	bind_key("start_flint_keep", KEY_5)
-
-func _input(event: InputEvent) -> void:
-	if title_screen and event.is_action_pressed("start_flint_keep") and not event.is_echo():
-		title_screen = false
-		equip_vault_fittings()
-		start_flint_keep()
-		return
-	super._input(event)
-
 func equip_vault_fittings() -> void:
 	forged = true
 	bridgehook = true

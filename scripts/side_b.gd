@@ -1,5 +1,8 @@
 extends "res://scripts/flint_keep.gd"
 
+const TitleMenu = preload("res://scripts/title_menu.gd")
+const TITLE_SHORTCUTS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
+
 const TOWER_ART := {
 	"clock_approach": preload("res://art/clock_approach.png"),
 	"clock_chamber": preload("res://art/clock_chamber.png"),
@@ -33,18 +36,22 @@ var ratchet := false
 var annex_bridge := false
 var charge_time := 0.0
 
+@onready var title_menu: TitleMenu = $TitleMenu
+
 func _ready() -> void:
 	super._ready()
-	bind_key("start_side_b", KEY_6)
+	title_menu.chapter_selected.connect(start_selected_chapter)
 	bind_key("walkman", KEY_T)
 	bind_key("open_annex", KEY_R)
 
 func _input(event: InputEvent) -> void:
-	if title_screen and event.is_action_pressed("start_side_b") and not event.is_echo():
-		title_screen = false
-		equip_vault_fittings()
-		feather_spring = true
-		start_side_b()
+	if title_screen:
+		if event is InputEventKey and event.pressed and not event.is_echo():
+			var index := TITLE_SHORTCUTS.find(event.physical_keycode)
+			if index >= 0:
+				start_selected_chapter(index + 1)
+				return
+		title_menu.handle_input(event)
 		return
 	if chapter_six and not event.is_echo():
 		if event.is_action_pressed("walkman") and not paused and not complete and dialogue.is_empty():
@@ -54,6 +61,27 @@ func _input(event: InputEvent) -> void:
 			open_ratchet_annex()
 			return
 	super._input(event)
+
+func start_selected_chapter(chapter: int) -> void:
+	title_menu.hide()
+	title_menu.set_process(false)
+	if chapter == 1:
+		use()
+		return
+	title_screen = false
+	forged = true
+	bridgehook = chapter >= 3
+	ink_guard = chapter >= 4
+	if chapter >= 5:
+		equip_vault_fittings()
+	match chapter:
+		2: start_ironwood()
+		3: start_empty_wells()
+		4: start_ledger_vault()
+		5: start_flint_keep()
+		6:
+			feather_spring = true
+			start_side_b()
 
 func finish_chapter_five() -> void:
 	start_side_b()
@@ -305,13 +333,6 @@ func controls_text() -> String:
 
 func gear_text() -> String:
 	return "Rewind Ratchet" if ratchet else super.gear_text()
-
-func draw_title() -> void:
-	super.draw_title()
-	box(Rect2(49, 120, 286, 53), Color("#251e2d"))
-	center_at(132, "Complete six-chapter campaign", 10, MINT)
-	center_at(147, "E  Melaka   2  Ironwood   3  Empty Wells", 10)
-	center_at(162, "4  Dragon's Fine Print   5  Flint Keep   6  Side B", 10)
 
 func draw_completion() -> void:
 	match step:

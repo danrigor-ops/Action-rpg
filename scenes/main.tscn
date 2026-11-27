@@ -1,7 +1,12 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/side_b.gd" id="1"]
+
+[ext_resource type="Script" path="res://scripts/title_menu.gd" id="2"]
 
 [node name="Grimhollow" type="Node2D"]
 texture_filter = 1
 script = ExtResource("1")
+
+[node name="TitleMenu" type="Node2D" parent="."]
+script = ExtResource("2")

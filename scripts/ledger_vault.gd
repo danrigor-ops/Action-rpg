@@ -47,18 +47,7 @@ var invoice_target := Vector2.DOWN
 
 func _ready() -> void:
 	super._ready()
-	bind_key("start_ledger_vault", KEY_4)
 	bind_key("anchor", KEY_G)
-
-func _input(event: InputEvent) -> void:
-	if title_screen and event.is_action_pressed("start_ledger_vault") and not event.is_echo():
-		title_screen = false
-		forged = true
-		bridgehook = true
-		ink_guard = true
-		start_ledger_vault()
-		return
-	super._input(event)
 
 func finish_chapter_three() -> void:
 	start_ledger_vault()
@@ -336,13 +325,6 @@ func objective_text() -> String:
 		"deliver_regulator": return "Take the regulator to Dama at the exit."
 		"vault_clear": return "CHAPTER 4 COMPLETE  /  PRESSURE REGULATOR RECOVERED"
 	return super.objective_text()
-
-func draw_title() -> void:
-	super.draw_title()
-	box(Rect2(49, 120, 286, 52), Color("#251e2d"))
-	center_at(134, "Chapters 1–4", 10, MINT)
-	center_at(151, "E  Start at Melaka    2  Ironwood Road", 10)
-	center_at(165, "3  Empty Wells    4  The Dragon's Fine Print", 10)
 
 func draw_completion() -> void:
 	if chapter_four:

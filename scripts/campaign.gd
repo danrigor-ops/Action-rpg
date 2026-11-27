@@ -58,17 +58,8 @@ var twins_swing := 0
 func _ready() -> void:
 	super._ready()
 	bind_key("hook", KEY_B)
-	bind_key("start_ironwood", KEY_2)
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("start_ironwood") and title_screen and not event.is_echo():
-		title_screen = false
-		step = "ironwood_gate"
-		forged = true
-		ward_cart.y -= 36
-		enter("ward", Vector2(303, 115))
-		start_ironwood()
-		return
 	if event.is_action_pressed("hook") and not event.is_echo() and not paused and not complete and dialogue.is_empty():
 		throw_hook()
 		return
@@ -420,12 +411,6 @@ func controls_text() -> String:
 
 func gear_text() -> String:
 	return "Bridgehook" if bridgehook else super.gear_text()
-
-func draw_title() -> void:
-	super.draw_title()
-	box(Rect2(65, 121, 254, 47), Color("#251e2d"))
-	center_at(133, "A Stranger in the Furnace  /  The Ironwood Road", 9, MINT)
-	center_at(158, "E  Start at Melaka       2  Play Chapter 2", 11)
 
 func draw_completion() -> void:
 	if chapter_two:

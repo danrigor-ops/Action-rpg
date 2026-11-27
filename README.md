@@ -6,7 +6,8 @@ A complete six-chapter top-down Godot action RPG. Ray is 16 and repairs cassette
 
 Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested in Godot 4.7.2 using the Compatibility renderer. The project needs no add-ons or external assets.
 
-- Press **E** on the title screen to start in Melaka and play the chapters in order.
+- Choose **Start Game** to begin in Melaka. Use the arrow keys and **Enter**, or click a menu option.
+- Choose **Chapter Select** to jump to a chapter. Press **Esc** to return. Number keys **1–6** are also direct shortcuts.
 - Press **2** to go straight to **The Ironwood Road**, with the Steam Pommel equipped.
 - Press **3** to go straight to **The City of Empty Wells**, with the Steam Pommel and Bridgehook equipped.
 - Press **4–6** to go straight to **The Dragon’s Fine Print**, **The Siege of Flint Keep**, or **Side B**, with the appropriate earlier fittings equipped.
@@ -54,6 +55,7 @@ Follow the gold markers for main interactions. When **E Inspect** appears, you c
 - `scripts/ledger_vault.gd` contains Chapter 4 and its transition.
 - `scripts/flint_keep.gd` contains Chapter 5 and its transition.
 - `scripts/side_b.gd` contains Chapter 6, the ending, and the postgame annex.
+- `scripts/title_menu.gd` draws the title screen and handles menu navigation.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
 - `art/` contains the pixel-art backgrounds and sprites.
