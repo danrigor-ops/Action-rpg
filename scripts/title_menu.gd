@@ -3,7 +3,7 @@ extends Node2D
 signal chapter_selected(chapter: int)
 
 const BACKDROP = preload("res://art/title_scene.png")
-const LOGO = preload("res://art/title_logo.png")
+const LOGO = preload("res://art/title_logo_generated.png")
 const CHAPTERS := [
 	"A Stranger in the Furnace",
 	"The Ironwood Road",
