@@ -399,9 +399,12 @@ func steam() -> void:
 		announce("Charge redirected down the chute", "hit")
 	elif step == "shortcut" and aimed_at(ward_cart, 58.0, 0.62):
 		ward_cart.y -= 36
-		step = "done"
-		announce("Cinder Ward shortcut opened", "clear")
-		complete = true
+		finish_chapter_one()
+
+func finish_chapter_one() -> void:
+	step = "done"
+	announce("Cinder Ward shortcut opened", "clear")
+	complete = true
 
 func scrap_position(index: int) -> Vector2:
 	return [Vector2(181, 106), Vector2(274, 151)][index]
@@ -514,7 +517,7 @@ func _draw() -> void:
 	if title_screen:
 		draw_title()
 		return
-	draw_texture(BACKGROUNDS[room], Vector2.ZERO)
+	draw_texture(room_background(), Vector2.ZERO)
 	draw_room_objects()
 	draw_cast()
 	draw_hud()
@@ -523,7 +526,13 @@ func _draw() -> void:
 	elif paused:
 		draw_card("Paused", "E or Esc to resume")
 	elif complete:
-		draw_card("Chapter 1 complete", "Market shortcut open. Press E to replay.")
+		draw_completion()
+
+func room_background() -> Texture2D:
+	return BACKGROUNDS[room]
+
+func draw_completion() -> void:
+	draw_card("Chapter 1 complete", "Market shortcut open. Press E to replay.")
 
 func box(area: Rect2, color: Color) -> void:
 	draw_rect(area, color)
@@ -594,6 +603,9 @@ func draw_room_objects() -> void:
 		draw_pickup(mimic_drop, GOLD)
 	if step == "bladder":
 		draw_pickup(boss, MINT)
+	draw_marker(marker)
+
+func draw_marker(marker: Vector2) -> void:
 	if marker != Vector2.INF and dialogue.is_empty():
 		var bob := sin(time * 5.0) * 2.0
 		var tip := (marker + Vector2(0, -18 + bob)).round()
@@ -695,11 +707,8 @@ func draw_ray() -> void:
 func draw_hud() -> void:
 	box(Rect2(0, 0, 384, 29), INK)
 	box(Rect2(0, 28, 384, 1), Color("#755146"))
-	label_at(Vector2(11, 12), ROOM_NAMES[room], 9, GOLD)
-	var objective: String = OBJECTIVES[step]
-	if step == "boss" and valve_open:
-		objective = "Stand on the lane, dodge the charge, then hit while it's stuck."
-	label_at(Vector2(11, 24), objective, 8)
+	label_at(Vector2(11, 12), room_title(), 9, GOLD)
+	label_at(Vector2(11, 24), objective_text(), 8)
 	for index in range(MAX_HEALTH):
 		var x := float(323 + index * 10)
 		var color := Color("#ee7b73") if index < health else Color("#56404c")
@@ -718,10 +727,26 @@ func draw_hud() -> void:
 		box(Rect2((384.0 - width) * 0.5, 179, width, 14), INK)
 		center_at(189, details, 9, MINT)
 	box(Rect2(0, 199, 384, 17), INK)
-	label_at(Vector2(11, 210), "WASD Move    E Use    Z Swing    X Dodge    C Guard    V Steam", 8)
-	if hinge or scrap > 0 or forged:
-		var gear := "Steam Pommel" if forged else "Scrap  %d" % scrap
+	label_at(Vector2(11, 210), controls_text(), 8)
+	var gear := gear_text()
+	if not gear.is_empty():
 		label_at(Vector2(304, 210), gear, 8, MINT)
+
+func room_title() -> String:
+	return ROOM_NAMES[room]
+
+func objective_text() -> String:
+	if step == "boss" and valve_open:
+		return "Stand on the lane, dodge the charge, then hit while it's stuck."
+	return OBJECTIVES[step]
+
+func controls_text() -> String:
+	return "WASD Move    E Use    Z Swing    X Dodge    C Guard    V Steam"
+
+func gear_text() -> String:
+	if forged:
+		return "Steam Pommel"
+	return "Scrap  %d" % scrap if hinge or scrap > 0 else ""
 
 func draw_dialogue() -> void:
 	box(Rect2(10, 148, 364, 46), INK)
