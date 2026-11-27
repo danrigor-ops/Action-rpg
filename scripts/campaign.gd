@@ -99,8 +99,7 @@ func _physics_process(delta: float) -> void:
 		return
 	hook_time = maxf(0.0, hook_time - delta)
 	if step == "ironwood_clear":
-		complete = true
-		tone.play("clear")
+		finish_chapter_two()
 		return
 	match step:
 		"tram_parts":
@@ -126,6 +125,10 @@ func _physics_process(delta: float) -> void:
 		"read_plans":
 			if not far_loot_collected and ray.distance_to(FAR_LOOT) < 14:
 				claim_signal_scrap()
+
+func finish_chapter_two() -> void:
+	complete = true
+	tone.play("clear")
 
 func blocked(point: Vector2) -> bool:
 	if super.blocked(point):
@@ -571,6 +574,9 @@ func draw_cast() -> void:
 				draw_actor(TWINS, twins, false, tint, 2.0)
 				if twins_state == "open":
 					label_at(twins - Vector2(16, 42), "OPEN!", 9, GOLD)
+	draw_hook_line()
+
+func draw_hook_line() -> void:
 	if hook_time > 0.0:
 		var visible_end := hook_start.lerp(hook_end, minf(1.0, (0.32 - hook_time) * 15.0))
 		draw_line(hook_start.round(), visible_end.round(), MINT, 2.0)
