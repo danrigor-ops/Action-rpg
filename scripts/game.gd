@@ -1,0 +1,742 @@
+extends Node2D
+
+const Tone = preload("res://scripts/tone.gd")
+const ROOM_NAMES := {
+	"shop": "MELAKA  /  1997", "lift": "GRIMHOLLOW  /  FURNACE LIFT",
+	"workshop": "CINDER WARD  /  BRAKKA'S WORKSHOP",
+	"works": "ROYAL FURNACE WORKS  /  SERVICE BAY",
+	"boss": "ROYAL FURNACE WORKS  /  BOILER ROOM",
+	"ward": "CINDER WARD  /  MARKET SHORTCUT",
+}
+const BACKGROUNDS := {
+	"shop": preload("res://art/shop.png"), "lift": preload("res://art/lift.png"),
+	"workshop": preload("res://art/workshop.png"), "works": preload("res://art/works.png"),
+	"boss": preload("res://art/boss.png"), "ward": preload("res://art/ward.png"),
+}
+const RAY = preload("res://art/ray.png")
+const BRAKKA = preload("res://art/brakka.png")
+const MIMIC = preload("res://art/mimic.png")
+const BASILISK = preload("res://art/basilisk.png")
+const INK := Color("#211b2d")
+const CREAM := Color("#ffebc0")
+const GOLD := Color("#ffc878")
+const MINT := Color("#85d9c0")
+const WORKBENCH := Vector2(108, 109)
+const BRAKKA_SPOT := Vector2(97, 108)
+const WORKSHOP_DOOR := Vector2(356, 134)
+const CART_HOME := Vector2(240, 126)
+const WARD_CART_HOME := Vector2(284, 115)
+const BOSS_HOME := Vector2(119, 117)
+const FURNACE_MOUTH := Vector2(325, 117)
+const VALVE := Vector2(304, 166)
+const SAFE_AREA := Rect2(19, 69, 347, 118)
+const MAX_HEALTH := 5
+const OBJECTIVES := {
+	"tape": "Test the unlabelled cassette.", "iron": "Grab the tyre iron.",
+	"lever": "Pull the red lever before the lift drops.",
+	"brakka": "Talk to Brakka by the workbench.", "mimic": "Defeat Brakka's kettle mimic.",
+	"hinge": "Pick up the mimic's hinge.", "leave_shop": "Head to the Royal Furnace Works.",
+	"borrow": "Take the pressure tool from the service bench.",
+	"cart": "Use steam to push the jammed cart sideways.",
+	"enter_boss": "Enter the boiler room.", "boss": "Open the furnace valve and lure the Basilisk into the chute.",
+	"bladder": "Pick up the Basilisk's pressure bladder.",
+	"return": "Take the service door back to Brakka.",
+	"craft": "Craft the Steam Pommel at Brakka's workbench.",
+	"ward": "Follow the workshop's side passage.",
+	"shortcut": "Use the Steam Pommel to clear the market shortcut.",
+	"done": "CHAPTER 1 COMPLETE  /  MARKET SHORTCUT OPEN",
+}
+
+var font: Font = ThemeDB.fallback_font
+var tone := Tone.new()
+var room := "shop"
+var step := "tape"
+var ray := Vector2(84, 148)
+var facing := Vector2.RIGHT
+var moving := false
+var time := 0.0
+var health := MAX_HEALTH
+var scrap := 0
+var hinge := false
+var hinge_intact := false
+var bladder := false
+var forged := false
+var scrap_taken: Array[bool] = [false, false]
+var attack_time := 0.0
+var evade_time := 0.0
+var evade_recovery := 0.0
+var guard_time := 0.0
+var guard_recovery := 0.0
+var invulnerable := 0.0
+var steam_time := 0.0
+var steam_recovery := 0.0
+var steam_origin := Vector2.ZERO
+var steam_direction := Vector2.RIGHT
+var cart := CART_HOME
+var ward_cart := WARD_CART_HOME
+var details := ""
+var details_time := 0.0
+var dialogue: Array = []
+var title_screen := true
+var paused := false
+var complete := false
+var mimic := Vector2(241, 133)
+var mimic_health := 3
+var mimic_state := "approach"
+var mimic_time := 0.0
+var mimic_bite := Vector2.RIGHT
+var mimic_drop := Vector2.ZERO
+var boss := BOSS_HOME
+var boss_health := 3
+var boss_state := "idle"
+var boss_time := 0.0
+var boss_direction := Vector2.RIGHT
+var boss_aim_locked := false
+var valve_open := false
+
+func _ready() -> void:
+	add_child(tone)
+	bind_key("left", KEY_LEFT, KEY_A)
+	bind_key("right", KEY_RIGHT, KEY_D)
+	bind_key("up", KEY_UP, KEY_W)
+	bind_key("down", KEY_DOWN, KEY_S)
+	bind_key("strike", KEY_Z)
+	bind_key("dodge", KEY_X)
+	bind_key("guard", KEY_C)
+	bind_key("steam", KEY_V)
+	bind_key("use", KEY_E, KEY_ENTER)
+	bind_key("pause_game", KEY_ESCAPE)
+
+func bind_key(action: StringName, first: Key, second: Key = KEY_NONE) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	for code in [first, second]:
+		if code == KEY_NONE:
+			continue
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		InputMap.action_add_event(action, event)
+
+func _input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if event.is_action_pressed("use"):
+		use()
+	elif event.is_action_pressed("pause_game") and not title_screen and not complete:
+		paused = not paused
+	elif not title_screen and not paused and not complete and dialogue.is_empty():
+		if event.is_action_pressed("strike"):
+			strike()
+		elif event.is_action_pressed("dodge"):
+			dodge()
+		elif event.is_action_pressed("guard"):
+			guard()
+		elif event.is_action_pressed("steam"):
+			steam()
+
+func _physics_process(delta: float) -> void:
+	queue_redraw()
+	if title_screen:
+		time += delta
+		return
+	if paused or complete or not dialogue.is_empty():
+		return
+	time += delta
+	attack_time = maxf(0, attack_time - delta)
+	evade_time = maxf(0, evade_time - delta)
+	evade_recovery = maxf(0, evade_recovery - delta)
+	guard_time = maxf(0, guard_time - delta)
+	guard_recovery = maxf(0, guard_recovery - delta)
+	invulnerable = maxf(0, invulnerable - delta)
+	steam_time = maxf(0, steam_time - delta)
+	steam_recovery = maxf(0, steam_recovery - delta)
+	details_time = maxf(0, details_time - delta)
+	var move := Input.get_vector("left", "right", "up", "down")
+	if not move.is_zero_approx() and evade_time == 0 and attack_time < 0.16:
+		facing = move
+	moving = not move.is_zero_approx() or evade_time > 0
+	var velocity := move * (49.0 if guard_time > 0 else 105.0)
+	if evade_time > 0:
+		velocity = facing * 217.0
+	move_ray(velocity * delta)
+	match step:
+		"mimic":
+			tick_mimic(delta)
+		"hinge":
+			if ray.distance_to(mimic_drop) < 12:
+				hinge = true
+				scrap += 1
+				step = "leave_shop"
+				announce("Intact hinge + Scrap bronze" if hinge_intact else "Dented hinge + Scrap bronze", "loot")
+		"boss":
+			tick_boss(delta)
+		"bladder":
+			if ray.distance_to(boss) < 17:
+				bladder = true
+				step = "return"
+				announce("Pressure bladder acquired", "loot")
+	if room == "works":
+		collect_scrap()
+
+func move_ray(motion: Vector2) -> void:
+	var next := ray + Vector2(motion.x, 0)
+	if not blocked(next):
+		ray.x = next.x
+	next = ray + Vector2(0, motion.y)
+	if not blocked(next):
+		ray.y = next.y
+
+func blocked(point: Vector2) -> bool:
+	if not SAFE_AREA.has_point(point):
+		return true
+	match room:
+		"shop":
+			return Rect2(30, 66, 87, 34).has_point(point) or Rect2(245, 66, 103, 34).has_point(point)
+		"lift":
+			return not Rect2(87, 75, 210, 103).has_point(point)
+		"workshop":
+			return Rect2(26, 66, 126, 34).has_point(point) or Rect2(14, 148, 54, 35).has_point(point)
+		"works":
+			return Rect2(cart - Vector2(11, 11), Vector2(22, 21)).has_point(point) or (
+				step in ["borrow", "cart"] and point.x > 257
+			)
+		"ward":
+			return Rect2(ward_cart - Vector2(14, 11), Vector2(28, 22)).has_point(point) or (
+				step == "shortcut" and point.x > 307
+			)
+	return false
+
+func enter(next: String, spawn: Vector2) -> void:
+	room = next
+	ray = spawn
+	facing = Vector2.RIGHT
+	attack_time = 0.0
+	evade_time = 0.0
+	guard_time = 0.0
+	steam_time = 0.0
+	details_time = 0.0
+
+func say(lines: Array) -> void:
+	dialogue = lines
+	tone.play("interact")
+
+func announce(message: String, cue: String) -> void:
+	details = message
+	details_time = 2.3
+	tone.play(cue)
+
+func target() -> Vector2:
+	match step:
+		"tape": return Vector2(290, 107)
+		"iron": return Vector2(180, 139)
+		"lever": return Vector2(270, 102)
+		"brakka", "craft": return WORKBENCH
+		"leave_shop": return WORKSHOP_DOOR
+		"borrow": return Vector2(81, 102)
+		"enter_boss": return Vector2(355, 136)
+		"boss": return VALVE if not valve_open else Vector2.INF
+		"return": return Vector2(31, 161)
+		"ward": return Vector2(207, 182)
+	return Vector2.INF
+
+func use() -> void:
+	if title_screen:
+		title_screen = false
+		say([["RAY", "Uncle said to test the tape and lock up.\nSo naturally, it has no label."]])
+		return
+	if complete:
+		get_tree().reload_current_scene()
+		return
+	if paused:
+		paused = false
+		return
+	if not dialogue.is_empty():
+		dialogue.pop_front()
+		return
+	if ray.distance_to(target()) > 22.0:
+		return
+	match step:
+		"tape":
+			step = "iron"
+			enter("lift", Vector2(136, 144))
+			say([
+				["VOICE ON TAPE", "If you can hear me, pull the red lever!\nThe lift's about to drop!"],
+				["RAY", "What lift?"],
+				["BRAKKA", "This one! Grab that tyre iron to jam the gears."],
+			])
+		"iron":
+			step = "lever"
+			announce("Tyre iron acquired", "loot")
+		"lever":
+			step = "brakka"
+			enter("workshop", Vector2(116, 145))
+			say([
+				["BRAKKA", "Welcome to Grimhollow. Sorry about the lift."],
+				["RAY", "Can I get back to Melaka before my uncle locks up?"],
+				["BRAKKA", "First we find out why the furnace pulled you here.\nThen we'll worry about your uncle."],
+			])
+		"brakka":
+			step = "mimic"
+			say([
+				["BRAKKA", "I put a blade on your tyre iron. Try it on that kettle."],
+				["RAY", "The kettle has teeth."],
+				["BRAKKA", "Z to swing, X to dodge. Press C when it flashes to\nsnap its lid shut. Save me the hinge."],
+			])
+		"leave_shop":
+			step = "borrow"
+			enter("works", Vector2(41, 139))
+			say([
+				["BRAKKA", "Take a pressure tool. Bring back two scraps and\nwhatever the foreman coughs up."],
+				["RAY", "Who's the foreman?"],
+				["BRAKKA", "Used to be an ogre. Then something ate his badge."],
+			])
+		"borrow":
+			step = "cart"
+			announce("Pressure tool borrowed  /  V to fire", "loot")
+		"enter_boss":
+			if scrap < 2:
+				announce("Pick up one glowing scrap bundle first.", "interact")
+				return
+			step = "boss"
+			enter("boss", Vector2(76, 166))
+			boss_time = 1.4
+			say([
+				["BOILER BASILISK", "HSSS! NO UNAUTHORISED LUNCH BREAKS!"],
+				["RAY", "Open the valve, then bait it down the marked lane.\nOnce it's stuck, hit it with the Spannerblade."],
+			])
+		"boss":
+			valve_open = true
+			announce("Furnace open  /  Line up on the marked lane", "steam")
+		"return":
+			step = "craft"
+			health = MAX_HEALTH
+			enter("workshop", Vector2(279, 142))
+			say([["BRAKKA", "That's a pressure bladder! Bring it to the bench."]])
+		"craft":
+			if scrap < 2 or not bladder:
+				return
+			scrap -= 2
+			bladder = false
+			forged = true
+			step = "ward"
+			say([
+				["BRAKKA", "Steam Pommel fitted. You can give back my tool now."],
+				["RAY", "The foreman had bits of my uncle's clock in his nest."],
+				["BRAKKA", "Then the crown engine is pulling more than scrap.\nTake the side passage. We'll ask around in Cinder Ward."],
+			])
+			tone.play("craft")
+		"ward":
+			step = "shortcut"
+			enter("ward", Vector2(211, 115))
+
+func arms_ready() -> bool:
+	return room in ["workshop", "works", "boss", "ward"] and step != "brakka"
+
+func strike() -> void:
+	if not arms_ready() or attack_time > 0 or evade_time > 0:
+		return
+	attack_time = 0.31
+	if step == "mimic" and aimed_at(mimic, 29.0, -0.10):
+		mimic_health -= 1
+		if mimic_health <= 0:
+			finish_mimic()
+		else:
+			mimic_state = "recover"
+			mimic_time = 0.38
+			announce("Clang!", "hit")
+	elif step == "boss" and boss_state == "stunned" and aimed_at(boss, 35.0, -0.15):
+		boss_health -= 1
+		tone.play("hit")
+		if boss_health == 0:
+			step = "bladder"
+			announce("Shift cancelled", "clear")
+	else:
+		tone.play("swing")
+
+func aimed_at(point: Vector2, reach: float, cone: float) -> bool:
+	var offset := point - ray
+	return offset.length() <= reach and (offset.length() < 3.0 or facing.dot(offset.normalized()) >= cone)
+
+func dodge() -> void:
+	if not arms_ready() or evade_recovery > 0:
+		return
+	evade_time = 0.15
+	evade_recovery = 0.42
+	invulnerable = maxf(invulnerable, 0.22)
+
+func guard() -> void:
+	if not arms_ready() or guard_recovery > 0:
+		return
+	guard_recovery = 0.43
+	guard_time = 0.24
+	if step == "mimic" and mimic_state == "tell" and aimed_at(mimic, 33.0, -0.15):
+		finish_mimic(true)
+		announce("Perfect guard!  /  Lid snapped shut", "guard")
+
+func finish_mimic(intact: bool = false) -> void:
+	hinge_intact = intact
+	step = "hinge"
+	mimic_drop = mimic
+
+func steam() -> void:
+	if not (forged or step in ["cart", "enter_boss", "boss", "bladder", "return", "craft"]):
+		return
+	if steam_recovery > 0:
+		return
+	steam_recovery = 0.46
+	steam_time = 0.28
+	steam_origin = ray
+	steam_direction = facing
+	tone.play("steam")
+	if step == "cart" and aimed_at(cart, 58.0, 0.62):
+		cart.y -= 34
+		step = "enter_boss"
+		announce("Service track cleared", "hit")
+	elif step == "boss" and valve_open and boss_state == "tell" and aimed_at(boss, 74.0, 0.34):
+		boss_direction = Vector2.RIGHT
+		boss_aim_locked = true
+		announce("Charge redirected down the chute", "hit")
+	elif step == "shortcut" and aimed_at(ward_cart, 58.0, 0.62):
+		ward_cart.y -= 36
+		step = "done"
+		announce("Cinder Ward shortcut opened", "clear")
+		complete = true
+
+func scrap_position(index: int) -> Vector2:
+	return [Vector2(181, 106), Vector2(274, 151)][index]
+
+func collect_scrap() -> void:
+	for index in range(scrap_taken.size()):
+		if not scrap_taken[index] and ray.distance_to(scrap_position(index)) < 13:
+			scrap_taken[index] = true
+			scrap += 1
+			announce("Scrap bronze collected", "loot")
+
+func tick_mimic(delta: float) -> void:
+	mimic_time -= delta
+	match mimic_state:
+		"approach":
+			if mimic.distance_to(ray) < 28.0:
+				mimic_bite = mimic.direction_to(ray)
+				mimic_state = "tell"
+				mimic_time = 0.58
+				tone.play("charge")
+			else:
+				mimic = mimic.move_toward(ray, 58.0 * delta)
+		"tell":
+			if mimic_time <= 0:
+				mimic_state = "bite"
+				mimic_time = 0.17
+		"bite":
+			mimic += mimic_bite * 110.0 * delta
+			if mimic.distance_to(ray) < 14.0:
+				if guard_time > 0 and aimed_at(mimic, 25.0, -0.25):
+					finish_mimic(true)
+					announce("Perfect guard!  /  Lid snapped shut", "guard")
+					return
+				hurt()
+			if mimic_time <= 0:
+				mimic_state = "recover"
+				mimic_time = 0.48
+		"recover":
+			if mimic_time <= 0:
+				mimic_state = "approach"
+
+func tick_boss(delta: float) -> void:
+	boss_time -= delta
+	match boss_state:
+		"idle":
+			if boss_time <= 0:
+				boss_state = "tell"
+				boss_time = 1.15
+				boss_aim_locked = false
+				boss_direction = boss.direction_to(ray)
+				tone.play("charge")
+		"tell":
+			if not boss_aim_locked and boss_time > 0.42:
+				boss_direction = boss.direction_to(ray)
+				if ray.x > boss.x + 18.0 and absf(ray.y - boss.y) <= 12.0:
+					boss_direction = Vector2.RIGHT
+				if boss_direction.is_zero_approx():
+					boss_direction = Vector2.RIGHT
+			if boss_time <= 0:
+				boss_state = "charge"
+				boss_time = 1.12
+		"charge":
+			boss += boss_direction * 197.0 * delta
+			if valve_open and boss.x >= FURNACE_MOUTH.x - 9 and absf(boss.y - FURNACE_MOUTH.y) < 15:
+				boss = FURNACE_MOUTH
+				boss_state = "stunned"
+				boss_time = 3.5
+				announce("Stuck!  /  Get in close and strike", "hit")
+				return
+			if boss.distance_to(ray) < 17.0:
+				hurt()
+			if boss_time <= 0 or not SAFE_AREA.grow(-9).has_point(boss):
+				boss_state = "recover"
+				boss_time = 0.65
+		"stunned":
+			if boss_time <= 0:
+				boss_state = "recover"
+				boss_time = 0.65
+		"recover":
+			boss = boss.move_toward(BOSS_HOME, 375.0 * delta)
+			if boss_time <= 0:
+				boss = BOSS_HOME
+				boss_state = "idle"
+				boss_time = 0.9
+
+func hurt() -> void:
+	if invulnerable > 0:
+		return
+	health -= 1
+	invulnerable = 0.90
+	tone.play("hurt")
+	if health > 0:
+		return
+	health = MAX_HEALTH
+	if step == "mimic":
+		enter("workshop", Vector2(138, 143))
+		mimic = Vector2(241, 133)
+		mimic_health = 3
+		mimic_state = "approach"
+		say([["BRAKKA", "Try again. Kettles always stop to whistle before they bite."]])
+	else:
+		enter("boss", Vector2(75, 167))
+		boss = BOSS_HOME
+		boss_health = 3
+		boss_state = "idle"
+		boss_time = 1.4
+		say([["RAY", "Right. Bait it down the lane, then dodge sideways."]])
+
+func _draw() -> void:
+	if title_screen:
+		draw_title()
+		return
+	draw_texture(BACKGROUNDS[room], Vector2.ZERO)
+	draw_room_objects()
+	draw_cast()
+	draw_hud()
+	if not dialogue.is_empty():
+		draw_dialogue()
+	elif paused:
+		draw_card("Paused", "E or Esc to resume")
+	elif complete:
+		draw_card("Chapter 1 complete", "Market shortcut open. Press E to replay.")
+
+func box(area: Rect2, color: Color) -> void:
+	draw_rect(area, color)
+
+func label_at(position: Vector2, value: String, size: int = 10, color: Color = CREAM) -> void:
+	draw_string(font, position.round(), value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, color)
+
+func center_at(y: float, value: String, size: int, color: Color = CREAM) -> void:
+	var width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
+	label_at(Vector2((384.0 - width) * 0.5, y), value, size, color)
+
+func draw_title() -> void:
+	draw_texture(BACKGROUNDS["lift"], Vector2.ZERO, Color(0.54, 0.49, 0.59))
+	for i in range(14):
+		var dot := Vector2(fposmod(19.0 + i * 31, 384.0), 198.0 - fposmod(time * (12.0 + i % 4) + i * 23, 167.0))
+		box(Rect2(dot.round(), Vector2(2, 2)), Color("#b7694e"))
+	box(Rect2(40, 37, 304, 145), Color("#251e2d"))
+	box(Rect2(43, 40, 298, 139), Color("#5a4145"))
+	box(Rect2(45, 42, 294, 135), Color("#251e2d"))
+	draw_tape(Vector2(192, 57), 2.0)
+	center_at(85, "THE LAST TAPE TO", 12, GOLD)
+	center_at(112, "GRIMHOLLOW", 30)
+	center_at(133, "Chapter 1  /  A Stranger in the Furnace", 10, MINT)
+	center_at(158, "Press E or Enter to start", 11)
+	center_at(204, "Melaka, 1997", 9, GOLD)
+
+func draw_tape(point: Vector2, scale_factor: float = 1.0) -> void:
+	box(Rect2(point - Vector2(8, 4) * scale_factor, Vector2(16, 8) * scale_factor), INK)
+	box(Rect2(point - Vector2(7, 3) * scale_factor, Vector2(14, 5) * scale_factor), GOLD)
+	box(Rect2(point - Vector2(5, 1) * scale_factor, Vector2(10, 2) * scale_factor), Color("#ac594e"))
+	for side in [-3, 3]:
+		box(Rect2(point + Vector2(side - 1, -1) * scale_factor, Vector2(2, 2) * scale_factor), INK)
+
+func draw_room_objects() -> void:
+	var marker := target()
+	match room:
+		"shop":
+			draw_tape(Vector2(312, 82))
+		"lift":
+			if step == "iron":
+				draw_line(Vector2(173, 143), Vector2(185, 134), INK, 4)
+				draw_line(Vector2(173, 142), Vector2(185, 133), GOLD, 2)
+		"workshop":
+			if step in ["leave_shop", "ward"]:
+				draw_door(marker)
+		"works":
+			draw_cart(cart)
+			if step in ["borrow", "cart"]:
+				draw_barrier(258, 73, 183)
+			if step == "enter_boss":
+				draw_door(marker)
+			for index in range(scrap_taken.size()):
+				if not scrap_taken[index]:
+					draw_pickup(scrap_position(index), GOLD)
+		"boss":
+			if valve_open:
+				box(Rect2(331, 107, 29, 19), Color("#813b3e"))
+				box(Rect2(334, 121, 22, 4), Color("#db754f"))
+			else:
+				draw_pickup(VALVE, GOLD)
+			if step == "return":
+				draw_door(marker)
+		"ward":
+			draw_cart(ward_cart)
+			if step == "shortcut":
+				draw_barrier(308, 76, 178)
+	if step == "hinge":
+		draw_pickup(mimic_drop, GOLD)
+	if step == "bladder":
+		draw_pickup(boss, MINT)
+	if marker != Vector2.INF and dialogue.is_empty():
+		var bob := sin(time * 5.0) * 2.0
+		var tip := (marker + Vector2(0, -18 + bob)).round()
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -6), tip + Vector2(5, -6)]), INK)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -2), tip + Vector2(-3, -6), tip + Vector2(3, -6)]), GOLD)
+		if ray.distance_to(marker) <= 22.0:
+			box(Rect2(marker + Vector2(-7, -39), Vector2(15, 12)), INK)
+			label_at(marker + Vector2(-3, -30), "E", 9, GOLD)
+
+func draw_barrier(x: float, y1: float, y2: float) -> void:
+	draw_line(Vector2(x, y1), Vector2(x, y2), Color("#352932"), 5)
+	for y in range(int(y1), int(y2), 10):
+		draw_line(Vector2(x - 2, y + 3), Vector2(x + 2, y), Color("#a47858"), 2)
+
+func draw_door(point: Vector2) -> void:
+	box(Rect2(point - Vector2(9, 15), Vector2(18, 20)), INK)
+	box(Rect2(point - Vector2(7, 13), Vector2(14, 17)), Color("#506c64"))
+	box(Rect2(point - Vector2(5, 11), Vector2(10, 15)), Color("#293939"))
+	box(Rect2(point + Vector2(4, -5), Vector2(2, 2)), GOLD)
+
+func draw_cart(point: Vector2) -> void:
+	var anchor := point.round()
+	box(Rect2(anchor - Vector2(16, 10), Vector2(32, 19)), INK)
+	box(Rect2(anchor - Vector2(14, 8), Vector2(28, 13)), Color("#995744"))
+	box(Rect2(anchor - Vector2(13, 7), Vector2(26, 3)), Color("#d09258"))
+	for x in [-12, -4, 4, 12]:
+		box(Rect2(anchor + Vector2(x, -4), Vector2(2, 8)), Color("#5d3e43"))
+	for x in [-12, 7]:
+		box(Rect2(anchor + Vector2(x, 5), Vector2(6, 6)), INK)
+		box(Rect2(anchor + Vector2(x + 1, 6), Vector2(3, 3)), GOLD)
+
+func draw_pickup(point: Vector2, color: Color) -> void:
+	var p := (point + Vector2(0, sin(time * 6.0) * 2.0)).round()
+	var diamond := PackedVector2Array([p + Vector2(-6, 0), p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6)])
+	draw_colored_polygon(diamond, INK)
+	box(Rect2(p - Vector2(2, 3), Vector2(4, 6)), color)
+	box(Rect2(p - Vector2(3, 2), Vector2(6, 4)), color)
+	box(Rect2(p - Vector2(1, 2), Vector2(2, 2)), CREAM)
+
+func draw_cast() -> void:
+	if step == "boss" and boss_state == "tell":
+		for length in range(22, 205, 10):
+			var point := (boss + boss_direction * length).round()
+			if not SAFE_AREA.has_point(point):
+				break
+			box(Rect2(point - Vector2(2, 1), Vector2(4, 2)), GOLD if int(time * 12.0) % 2 == 0 else Color("#ab574c"))
+	var actors: Array = [[ray, "ray"]]
+	if room == "workshop":
+		actors.append([BRAKKA_SPOT, "brakka"])
+	if step == "mimic":
+		actors.append([mimic, "mimic"])
+	if step == "boss":
+		actors.append([boss, "boss"])
+	actors.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
+	for actor in actors:
+		match actor[1]:
+			"ray":
+				draw_ray()
+			"brakka":
+				draw_actor(BRAKKA, BRAKKA_SPOT, false)
+			"mimic":
+				var flashing := mimic_state == "tell" and int(time * 18.0) % 2 == 0
+				draw_actor(MIMIC, mimic, ray.x < mimic.x, Color(1.0, 0.70, 0.52) if flashing else Color.WHITE)
+				if flashing:
+					label_at(mimic - Vector2(2, 17), "!", 10, GOLD)
+			"boss":
+				var flashing := boss_state == "tell" and int(time * 18.0) % 2 == 0
+				draw_actor(BASILISK, boss, boss_direction.x < 0, Color(1.0, 0.72, 0.60) if flashing else Color.WHITE, 2.0)
+				if boss_state == "stunned":
+					label_at(boss - Vector2(16, 34), "STUCK!", 8, GOLD)
+	if steam_time > 0.0:
+		for index in range(8):
+			var travel := index * 6.0 + (0.28 - steam_time) * 43.0
+			var side := steam_direction.orthogonal() * sin(index * 2.4) * (index + 1)
+			var location := (steam_origin + steam_direction * (11.0 + travel) + side).round()
+			var extent := 2.0 + index % 3
+			box(Rect2(location, Vector2(extent, extent)), Color((MINT if index % 2 == 0 else CREAM), minf(steam_time * 6.0, 1.0)))
+
+func draw_actor(image: Texture2D, at: Vector2, flip: bool, modulate_color: Color = Color.WHITE, scale_factor: float = 1.0, bob: float = 0.0) -> void:
+	var size := image.get_size() * scale_factor
+	var foot := at.round()
+	box(Rect2(foot - Vector2(size.x * 0.33, 2), Vector2(size.x * 0.66, 4)), Color("#322b36"))
+	var corner := -Vector2(size.x * 0.5, size.y + bob - 2).round()
+	draw_set_transform(foot, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
+	draw_texture_rect(image, Rect2(corner, size), false, modulate_color)
+	draw_set_transform(Vector2.ZERO)
+
+func draw_ray() -> void:
+	if invulnerable == 0 or int(time * 21.0) % 2 == 0:
+		draw_actor(RAY, ray, facing.x < 0, Color.WHITE, 1.0, 1 if moving and int(time * 14.0) % 2 else 0)
+	if attack_time > 0.11:
+		var center := ray.round() - Vector2(0, 5)
+		var angle := facing.angle()
+		draw_arc(center, 17, angle - 0.86, angle + 0.86, 9, GOLD, 4.0)
+		draw_arc(center, 20, angle - 0.78, angle + 0.78, 10, CREAM, 1.0)
+	if guard_time > 0:
+		draw_arc(ray.round() - Vector2(0, 5), 12, facing.angle() - 1.0, facing.angle() + 1.0, 9, MINT, 3.0)
+
+func draw_hud() -> void:
+	box(Rect2(0, 0, 384, 29), INK)
+	box(Rect2(0, 28, 384, 1), Color("#755146"))
+	label_at(Vector2(11, 12), ROOM_NAMES[room], 9, GOLD)
+	var objective: String = OBJECTIVES[step]
+	if step == "boss" and valve_open:
+		objective = "Stand on the lane, dodge the charge, then hit while it's stuck."
+	label_at(Vector2(11, 24), objective, 8)
+	for index in range(MAX_HEALTH):
+		var x := float(323 + index * 10)
+		var color := Color("#ee7b73") if index < health else Color("#56404c")
+		box(Rect2(x, 8, 3, 4), color)
+		box(Rect2(x + 4, 8, 3, 4), color)
+		box(Rect2(x + 1, 10, 5, 3), color)
+		box(Rect2(x + 2, 13, 3, 1), color)
+		box(Rect2(x + 3, 14, 1, 1), color)
+	if step == "craft":
+		label_at(Vector2(263, 24), "2 Scrap + Pressure bladder", 8, MINT)
+	if step == "boss":
+		box(Rect2(324, 19, 45, 5), Color("#563747"))
+		box(Rect2(325, 20, 14 * boss_health, 3), GOLD)
+	if details_time > 0:
+		var width := font.get_string_size(details, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 16.0
+		box(Rect2((384.0 - width) * 0.5, 179, width, 14), INK)
+		center_at(189, details, 9, MINT)
+	box(Rect2(0, 199, 384, 17), INK)
+	label_at(Vector2(11, 210), "WASD Move    E Use    Z Swing    X Dodge    C Guard    V Steam", 8)
+	if hinge or scrap > 0 or forged:
+		var gear := "Steam Pommel" if forged else "Scrap  %d" % scrap
+		label_at(Vector2(304, 210), gear, 8, MINT)
+
+func draw_dialogue() -> void:
+	box(Rect2(10, 148, 364, 46), INK)
+	draw_rect(Rect2(11, 149, 362, 44), Color("#b77759"), false, 1.0)
+	var line: Array = dialogue.front()
+	label_at(Vector2(19, 160), line[0], 9, GOLD)
+	var row := 173
+	for words in String(line[1]).split("\n"):
+		label_at(Vector2(19, row), words, 10)
+		row += 11
+	label_at(Vector2(354, 186), "E", 9, MINT)
+
+func draw_card(title: String, prompt: String) -> void:
+	box(Rect2(0, 28, 384, 171), Color("#181420aa"))
+	box(Rect2(48, 77, 288, 62), INK)
+	draw_rect(Rect2(49, 78, 286, 60), GOLD, false, 1.0)
+	center_at(105, title, 19, GOLD)
+	center_at(124, prompt, 10)
