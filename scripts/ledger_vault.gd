@@ -95,8 +95,11 @@ func _physics_process(delta: float) -> void:
 			if in_current() and not anchored():
 				move_ray(Vector2(-120.0 * delta, 0))
 		"vault_clear":
-			complete = true
-			tone.play("clear")
+			finish_chapter_four()
+
+func finish_chapter_four() -> void:
+	complete = true
+	tone.play("clear")
 
 func blocked(point: Vector2) -> bool:
 	if super.blocked(point):

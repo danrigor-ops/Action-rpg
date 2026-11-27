@@ -1,6 +1,6 @@
 # The Last Tape to Grimhollow
 
-An original top-down Godot action RPG. Ray is 16 and repairs cassette players in Melaka in 1997. An unlabelled tape sends him to Grimhollow, a medieval ogre kingdom that runs on steam and salvage.
+A complete six-chapter top-down Godot action RPG. Ray is 16 and repairs cassette players in Melaka in 1997. An unlabelled tape sends him to Grimhollow, a medieval ogre kingdom that runs on steam and salvage.
 
 ## Play
 
@@ -9,7 +9,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 - Press **E** on the title screen to start in Melaka and play the chapters in order.
 - Press **2** to go straight to **The Ironwood Road**, with the Steam Pommel equipped.
 - Press **3** to go straight to **The City of Empty Wells**, with the Steam Pommel and Bridgehook equipped.
-- Press **4** to go straight to **The Dragon’s Fine Print**, with the Steam Pommel, Bridgehook, and Ink Guard equipped.
+- Press **4–6** to go straight to **The Dragon’s Fine Print**, **The Siege of Flint Keep**, or **Side B**, with the appropriate earlier fittings equipped.
 
 | Key | Action |
 | --- | --- |
@@ -21,6 +21,10 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | V | Fire steam after acquiring a pressure tool or the Steam Pommel |
 | B | Fire the Bridgehook after crafting it |
 | G (hold) | Plant the Counterweight Core to stand firm against the current |
+| X then Z | Use the Feather Spring for a longer dodge strike |
+| T | Use the Walkman to switch between eras in the Crown Engine Tower |
+| R | Open the postgame Clockwork Annex from the ending screen |
+| Z (hold) | Charge the Rewind Ratchet in the annex after crafting it |
 | Esc | Pause or resume |
 
 Follow the gold markers for interactions. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
@@ -35,6 +39,12 @@ Follow the gold markers for interactions. Walk over glowing loot to collect it. 
 
 **4. The Dragon’s Fine Print.** Reveal the erased ledger entry with the Ink Guard and hook the catwalk to reach the auction. Guard or dodge the flaming invoices, move away from marked lots, then strike when the Auditor Wyrm’s stamp jams. Collect the counterweight and pressure regulator. After crafting the Counterweight Core, use the dry bank to get beside each drain latch, step into the channel, and press E while holding G.
 
+**5. The Siege of Flint Keep.** Install the regulator and anchor beside the sluice to get water flowing. When Sir Crumbs prepares to dive, use the toast launcher to bring him down and strike while he eats. Craft the Feather Spring and use a dodge strike to release the east rampart bridge.
+
+**6. Side B.** Use the Walkman to restore the broken landing. Dodge the Minute Moth’s early shadow, match its era, and strike while it is exposed. Pull the clutch in the earlier era, then take the upper passage before the crossing closes. Play the cassette at the shop counter to finish the campaign.
+
+**Postgame.** From the ending screen, press R to open the Clockwork Annex. Craft the Rewind Ratchet from the Minute Moth’s cocoon, then hold Z while facing the loose beam to restore the crossing to the hidden cache.
+
 ## Project layout
 
 - `scenes/main.tscn` is the entry scene.
@@ -42,5 +52,7 @@ Follow the gold markers for interactions. Walk over glowing loot to collect it. 
 - `scripts/campaign.gd` contains Chapter 2 and its transition.
 - `scripts/empty_wells.gd` contains Chapter 3 and its transition.
 - `scripts/ledger_vault.gd` contains Chapter 4 and its transition.
+- `scripts/flint_keep.gd` contains Chapter 5 and its transition.
+- `scripts/side_b.gd` contains Chapter 6, the ending, and the postgame annex.
 - `scripts/tone.gd` generates the sound effects.
 - `art/` contains the pixel-art backgrounds and sprites.
