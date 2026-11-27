@@ -27,7 +27,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | Z (hold) | Charge the Rewind Ratchet in the annex after crafting it |
 | Esc | Pause or resume |
 
-Follow the gold markers for interactions. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
+Follow the gold markers for main interactions. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
 
 ## Chapters included
 
@@ -54,5 +54,6 @@ Follow the gold markers for interactions. Walk over glowing loot to collect it. 
 - `scripts/ledger_vault.gd` contains Chapter 4 and its transition.
 - `scripts/flint_keep.gd` contains Chapter 5 and its transition.
 - `scripts/side_b.gd` contains Chapter 6, the ending, and the postgame annex.
+- `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
 - `art/` contains the pixel-art backgrounds and sprites.

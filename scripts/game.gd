@@ -1,6 +1,7 @@
 extends Node2D
 
 const Tone = preload("res://scripts/tone.gd")
+const STORY = preload("res://scripts/story.gd")
 const ROOM_NAMES := {
 	"shop": "MELAKA  /  1997", "lift": "GRIMHOLLOW  /  FURNACE LIFT",
 	"workshop": "CINDER WARD  /  BRAKKA'S WORKSHOP",
@@ -31,6 +32,41 @@ const FURNACE_MOUTH := Vector2(325, 117)
 const VALVE := Vector2(304, 166)
 const SAFE_AREA := Rect2(19, 69, 347, 118)
 const MAX_HEALTH := 5
+const STORY_PORTRAITS := {
+	"RAY": RAY, "BRAKKA": BRAKKA, "BRAKKA, ON TAPE": BRAKKA,
+	"UNCLE": preload("res://art/uncle.png"),
+	"DAMA": preload("res://art/dama.png"), "VOICE IN THE CELL": preload("res://art/dama.png"),
+	"KING VARRUK": preload("res://art/varruk.png"),
+	"SIR GORRIN": preload("res://art/gorrin.png"),
+	"BOILER BASILISK": BASILISK,
+	"TROLL ON THE LEFT": preload("res://art/twins.png"), "TROLL ON THE RIGHT": preload("res://art/twins.png"),
+	"WELL KRAKEN": preload("res://art/well_kraken.png"),
+	"AUDITOR WYRM": preload("res://art/auditor_wyrm.png"), "SIR CRUMBS": preload("res://art/sir_crumbs.png"),
+}
+const STORY_VIEWS := {
+	"first_window": preload("res://art/shop_intake_window.png"),
+	"second_window": preload("res://art/shop_rampart_window.png"),
+}
+const CHAPTER_CARDS := {
+	"closing_time": "PROLOGUE  /  CLOSING TIME",
+	"workshop_arrival": "CHAPTER 1  /  A STRANGER IN THE FURNACE",
+	"ironwood_arrival": "CHAPTER 2  /  THE IRONWOOD ROAD",
+	"capital_arrival": "CHAPTER 3  /  THE CITY OF EMPTY WELLS",
+	"vault_arrival": "CHAPTER 4  /  THE DRAGON'S FINE PRINT",
+	"flint_arrival": "CHAPTER 5  /  THE SIEGE OF FLINT KEEP",
+	"tower_arrival": "CHAPTER 6  /  SIDE B",
+}
+const STORY_INSPECTIONS := {
+	"shop": [Vector2(78, 109), "sample_tape", ["tape"]],
+	"workshop": [Vector2(171, 118), "workshop_stamp", ["brakka", "leave_shop", "craft", "ward"]],
+	"works": [Vector2(58, 169), "factory_returns", ["borrow", "cart", "enter_boss"]],
+	"ironwood": [Vector2(112, 164), "freight_manifest", ["repair_tram"]],
+	"empty_wells": [Vector2(77, 148), "ration_notice", ["city_bridge", "enter_waterworks"]],
+	"ledger_registry": [Vector2(276, 169), "vault_invoice", ["reveal_ledger", "read_ledger", "enter_catwalk"]],
+	"flint_intake": [Vector2(285, 169), "first_water", ["enter_flint_court"]],
+	"clock_approach": [Vector2(61, 154), "tower_salvage", ["tower_crossing"]],
+	"return_shop": [Vector2(92, 163), "return_grille", ["end_tape"]],
+}
 const OBJECTIVES := {
 	"tape": "Test the unlabelled cassette.", "iron": "Grab the tyre iron.",
 	"lever": "Pull the red lever before the lift drops.",
@@ -77,6 +113,8 @@ var ward_cart := WARD_CART_HOME
 var details := ""
 var details_time := 0.0
 var dialogue: Array = []
+var story_scene := ""
+var story_page_count := 0
 var title_screen := true
 var paused := false
 var complete := false
@@ -122,7 +160,8 @@ func _input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 	if event.is_action_pressed("use"):
-		use()
+		if not inspect_story_prop():
+			use()
 	elif event.is_action_pressed("pause_game") and not title_screen and not complete:
 		paused = not paused
 	elif not title_screen and not paused and not complete and dialogue.is_empty():
@@ -217,9 +256,47 @@ func enter(next: String, spawn: Vector2) -> void:
 	steam_time = 0.0
 	details_time = 0.0
 
-func say(lines: Array) -> void:
-	dialogue = lines
+func say_scene(beat: String) -> void:
+	story_scene = beat
+	dialogue.clear()
+	for turn in STORY.SCENES[beat]:
+		var wrapped := wrap_story_line(turn[1])
+		for i in range(0, wrapped.size(), 2):
+			dialogue.append([turn[0], wrapped.slice(i, i + 2)])
+	story_page_count = dialogue.size()
 	tone.play("interact")
+
+func wrap_story_line(text: String) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var line := ""
+	for word in text.split(" ", false):
+		var candidate := word if line.is_empty() else line + " " + word
+		if not line.is_empty() and font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > 295.0:
+			lines.append(line)
+			line = word
+		else:
+			line = candidate
+	if not line.is_empty():
+		lines.append(line)
+	return lines
+
+func nearby_story_prop() -> Array:
+	if title_screen or paused or complete or not dialogue.is_empty():
+		return []
+	var prop: Array = STORY_INSPECTIONS.get(room, [])
+	if prop.is_empty() or step not in prop[2] or ray.distance_to(prop[0]) > 20.0:
+		return []
+	var main_target := target()
+	if main_target != Vector2.INF and ray.distance_to(main_target) <= 22.0:
+		return []
+	return prop
+
+func inspect_story_prop() -> bool:
+	var prop := nearby_story_prop()
+	if prop.is_empty():
+		return false
+	say_scene(prop[1])
+	return true
 
 func announce(message: String, cue: String) -> void:
 	details = message
@@ -243,7 +320,7 @@ func target() -> Vector2:
 func use() -> void:
 	if title_screen:
 		title_screen = false
-		say([["RAY", "Uncle said to test the tape and lock up.\nSo naturally, it has no label."]])
+		say_scene("closing_time")
 		return
 	if complete:
 		get_tree().reload_current_scene()
@@ -260,37 +337,21 @@ func use() -> void:
 		"tape":
 			step = "iron"
 			enter("lift", Vector2(136, 144))
-			say([
-				["VOICE ON TAPE", "If you can hear me, pull the red lever!\nThe lift's about to drop!"],
-				["RAY", "What lift?"],
-				["BRAKKA", "This one! Grab that tyre iron to jam the gears."],
-			])
+			say_scene("first_recording")
 		"iron":
 			step = "lever"
 			announce("Tyre iron acquired", "loot")
 		"lever":
 			step = "brakka"
 			enter("workshop", Vector2(116, 145))
-			say([
-				["BRAKKA", "Welcome to Grimhollow. Sorry about the lift."],
-				["RAY", "Can I get back to Melaka before my uncle locks up?"],
-				["BRAKKA", "First we find out why the furnace pulled you here.\nThen we'll worry about your uncle."],
-			])
+			say_scene("workshop_arrival")
 		"brakka":
 			step = "mimic"
-			say([
-				["BRAKKA", "I put a blade on your tyre iron. Try it on that kettle."],
-				["RAY", "The kettle has teeth."],
-				["BRAKKA", "Z to swing, X to dodge. Press C when it flashes to\nsnap its lid shut. Save me the hinge."],
-			])
+			say_scene("meet_mimic")
 		"leave_shop":
 			step = "borrow"
 			enter("works", Vector2(41, 139))
-			say([
-				["BRAKKA", "Take a pressure tool. Bring back two scraps and\nwhatever the foreman coughs up."],
-				["RAY", "Who's the foreman?"],
-				["BRAKKA", "Used to be an ogre. Then something ate his badge."],
-			])
+			say_scene("enter_furnace")
 		"borrow":
 			step = "cart"
 			announce("Pressure tool borrowed  /  V to fire", "loot")
@@ -301,10 +362,7 @@ func use() -> void:
 			step = "boss"
 			enter("boss", Vector2(76, 166))
 			boss_time = 1.4
-			say([
-				["BOILER BASILISK", "HSSS! NO UNAUTHORISED LUNCH BREAKS!"],
-				["RAY", "Open the valve, then bait it down the marked lane.\nOnce it's stuck, hit it with the Spannerblade."],
-			])
+			say_scene("basilisk_intro")
 		"boss":
 			valve_open = true
 			announce("Furnace open  /  Line up on the marked lane", "steam")
@@ -312,7 +370,7 @@ func use() -> void:
 			step = "craft"
 			health = MAX_HEALTH
 			enter("workshop", Vector2(279, 142))
-			say([["BRAKKA", "That's a pressure bladder! Bring it to the bench."]])
+			say_scene("basilisk_return")
 		"craft":
 			if scrap < 2 or not bladder:
 				return
@@ -320,11 +378,7 @@ func use() -> void:
 			bladder = false
 			forged = true
 			step = "ward"
-			say([
-				["BRAKKA", "Steam Pommel fitted. You can give back my tool now."],
-				["RAY", "The foreman had bits of my uncle's clock in his nest."],
-				["BRAKKA", "Then the crown engine is pulling more than scrap.\nTake the side passage. We'll ask around in Cinder Ward."],
-			])
+			say_scene("steam_fitted")
 			tone.play("craft")
 		"ward":
 			step = "shortcut"
@@ -504,14 +558,14 @@ func hurt() -> void:
 		mimic = Vector2(241, 133)
 		mimic_health = 3
 		mimic_state = "approach"
-		say([["BRAKKA", "Try again. Kettles always stop to whistle before they bite."]])
+		say_scene("mimic_retry")
 	else:
 		enter("boss", Vector2(75, 167))
 		boss = BOSS_HOME
 		boss_health = 3
 		boss_state = "idle"
 		boss_time = 1.4
-		say([["RAY", "Right. Bait it down the lane, then dodge sideways."]])
+		say_scene("basilisk_retry")
 
 func _draw() -> void:
 	if title_screen:
@@ -520,10 +574,14 @@ func _draw() -> void:
 	draw_texture(room_background(), Vector2.ZERO)
 	draw_room_objects()
 	draw_cast()
+	draw_story_actor()
 	draw_hud()
 	if not dialogue.is_empty():
+		draw_story_scene()
 		draw_dialogue()
-	elif paused:
+		return
+	draw_story_prop_hint()
+	if paused:
 		draw_card("Paused", "E or Esc to resume")
 	elif complete:
 		draw_completion()
@@ -748,16 +806,62 @@ func gear_text() -> String:
 		return "Steam Pommel"
 	return "Scrap  %d" % scrap if hinge or scrap > 0 else ""
 
+func draw_story_actor() -> void:
+	match room:
+		"shop":
+			if step == "tape":
+				draw_actor(STORY_PORTRAITS["UNCLE"], Vector2(257, 102), false)
+		"return_shop":
+			draw_actor(STORY_PORTRAITS["UNCLE"], Vector2(259, 111), false)
+		"flint_intake":
+			draw_actor(STORY_PORTRAITS["SIR GORRIN"], Vector2(279, 103), true)
+		"clutch_room":
+			if step in ["stop_clutch", "return_countdown"]:
+				draw_actor(STORY_PORTRAITS["KING VARRUK"], Vector2(204, 106), true)
+				draw_actor(STORY_PORTRAITS["DAMA"], Vector2(193, 95), false)
+
+func draw_story_prop_hint() -> void:
+	var prop := nearby_story_prop()
+	if prop.is_empty():
+		return
+	var center: Vector2 = prop[0]
+	box(Rect2(center - Vector2(21, 26), Vector2(44, 13)), INK)
+	label_at(center - Vector2(17, 16), "E  Inspect", 8, MINT)
+
+func draw_story_scene() -> void:
+	if CHAPTER_CARDS.has(story_scene) and dialogue.size() == story_page_count:
+		box(Rect2(8, 45, 368, 25), INK)
+		box(Rect2(8, 45, 368, 1), GOLD)
+		center_at(61, CHAPTER_CARDS[story_scene], 10, GOLD)
+	if story_scene == "first_recording" and dialogue.front()[0] != "BRAKKA":
+		draw_texture_rect_region(BACKGROUNDS["shop"], Rect2(22, 44, 340, 97), Rect2(30, 66, 324, 92), Color("#d1b3aa"))
+		draw_rect(Rect2(21, 43, 342, 99), GOLD, false)
+		draw_tape(Vector2(278, 62))
+	if STORY_VIEWS.has(story_scene):
+		draw_texture_rect_region(STORY_VIEWS[story_scene], Rect2(17, 47, 350, 94), Rect2(13, 77, 358, 96))
+		draw_rect(Rect2(16, 46, 352, 96), GOLD, false)
+		box(Rect2(20, 49, 112, 15), INK)
+		label_at(Vector2(25, 60), "INTAKE VIEW  /  MELAKA", 8, MINT)
+
 func draw_dialogue() -> void:
-	box(Rect2(10, 148, 364, 46), INK)
-	draw_rect(Rect2(11, 149, 362, 44), Color("#b77759"), false, 1.0)
-	var line: Array = dialogue.front()
-	label_at(Vector2(19, 160), line[0], 9, GOLD)
-	var row := 173
-	for words in String(line[1]).split("\n"):
-		label_at(Vector2(19, row), words, 10)
+	box(Rect2(10, 146, 364, 48), INK)
+	draw_rect(Rect2(11, 147, 362, 46), Color("#b77759"), false, 1.0)
+	box(Rect2(17, 153, 34, 34), Color("#423447"))
+	var page: Array = dialogue.front()
+	var speaker: String = page[0]
+	var portrait: Texture2D = STORY_PORTRAITS.get(speaker)
+	if portrait:
+		var size := portrait.get_size()
+		size *= minf(28.0 / size.x, 29.0 / size.y)
+		draw_texture_rect(portrait, Rect2((Vector2(34, 170) - size * 0.5).round(), size.round()), false)
+	elif speaker == "VOICE ON TAPE":
+		draw_tape(Vector2(34, 170), 1.5)
+	label_at(Vector2(58, 160), speaker, 9, GOLD)
+	label_at(Vector2(322, 160), "E  %d/%d" % [story_page_count - dialogue.size() + 1, story_page_count], 8, MINT)
+	var row := 174
+	for line in page[1]:
+		label_at(Vector2(58, row), line, 10)
 		row += 11
-	label_at(Vector2(354, 186), "E", 9, MINT)
 
 func draw_card(title: String, prompt: String) -> void:
 	box(Rect2(0, 28, 384, 171), Color("#181420aa"))

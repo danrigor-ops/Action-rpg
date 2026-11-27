@@ -58,10 +58,7 @@ func start_flint_keep() -> void:
 	health = MAX_HEALTH
 	step = "fit_regulator"
 	enter("flint_intake", Vector2(58, 91))
-	say([
-		["DAMA", "Fit the regulator at the intake, then open\nthe sluice. I'll watch the pressure."],
-		["SIR GORRIN", "The crown's knights are ahead. The one guarding\nthe courtyard is partial to toast."],
-	])
+	say_scene("flint_arrival")
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -141,10 +138,7 @@ func use() -> void:
 			enter("flint_court", Vector2(60, 137))
 		"crumbs_intro":
 			step = "crumbs_fight"
-			say([
-				["SIR CRUMBS", "The king asked me to guard these gates. Breakfast first."],
-				["BRAKKA", "Ring the toast launcher when he winds up.\nHe'll land to catch it."],
-			])
+			say_scene("crumbs_intro")
 		"crumbs_fight":
 			crumbs_state = "bait"
 			crumbs_time = 0.35
@@ -155,17 +149,13 @@ func use() -> void:
 			feather = false
 			feather_spring = true
 			step = "enter_rampart"
-			say([["BRAKKA", "Feather Spring fitted. Dodge, then swing right\naway to reach across the gap."]])
+			say_scene("feather_fitted")
 		"enter_rampart":
 			step = "spring_switch"
 			enter("flint_rampart", Vector2(61, 124))
 		"flint_window":
 			step = "flint_clear"
-			say([
-				["DAMA", "The king has reopened the feed from 1997."],
-				["RAY", "That's Uncle in the shop. The water's higher."],
-				["BRAKKA", "The tower next. We have to stop the clutch."],
-			])
+			say_scene("second_window")
 
 func dodge() -> void:
 	var ready := evade_recovery <= 0.0
@@ -236,7 +226,7 @@ func hurt() -> void:
 	enter("flint_court", Vector2(109, 147))
 	crumbs_hp = 3
 	reset_crumbs_pass()
-	say([["BRAKKA", "Stay near the launcher and wait for the dive."]])
+	say_scene("crumbs_retry")
 
 func room_background() -> Texture2D:
 	return FLINT_ART[room] if chapter_five else super.room_background()

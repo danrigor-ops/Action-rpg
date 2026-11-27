@@ -1,0 +1,298 @@
+extends RefCounted
+
+# Each beat is addressed by its gameplay trigger. Keep turns in speaking order.
+const SCENES := {
+	"closing_time": [
+		["UNCLE", "Last job, Ray. Check the cassette by the till and pull the grille down when you're done."],
+		["RAY", "The one with no label? You take all the glamorous jobs."],
+		["UNCLE", "If it still eats tape, let me know before you throw it out."],
+		["RAY", "I'll give it a listen. Go on, I'll lock up."],
+	],
+	"first_recording": [
+		["VOICE ON TAPE", "If you can hear me, pull the red lever! The lift's about to drop!"],
+		["RAY", "What lift?"],
+		["BRAKKA", "The one you're standing in. Tyre iron, by your feet. Jam the gears!"],
+	],
+	"workshop_arrival": [
+		["BRAKKA", "I was trying to get Mum on the service line. What's your name?"],
+		["RAY", "Ray. I was closing a shop in Melaka. It's 1997. Where did I fall?"],
+		["BRAKKA", "Grimhollow. That lift hasn't run right since the crown fitted the engine."],
+		["RAY", "This cassette went blank when I landed. You think it can take me back?"],
+		["BRAKKA", "If our engine pulled you here, it'll have left a trace. Let's find it before the crown does."],
+	],
+	"meet_mimic": [
+		["BRAKKA", "I put a blade on your tyre iron. Try it on that kettle."],
+		["RAY", "The kettle has teeth."],
+		["BRAKKA", "Z to swing, X to dodge. Press C when it flashes and you'll snap its lid shut. Save me the hinge."],
+		["RAY", "What do I call this thing?"],
+		["BRAKKA", "You can name it after we see what breaks."],
+	],
+	"enter_furnace": [
+		["BRAKKA", "Borrow a pressure tool. Bring me two pieces of scrap and whatever the foreman coughs up."],
+		["RAY", "Do I ask him nicely?"],
+		["BRAKKA", "You could. The last person to ask nicely lost a lunchbox."],
+	],
+	"basilisk_intro": [
+		["BOILER BASILISK", "HSSS! NO UNAUTHORISED LUNCH BREAKS!"],
+		["RAY", "That's the foreman?"],
+		["BRAKKA", "Technically the badge is inside him. Open the furnace valve, bait his charge down the marked lane, then dodge aside."],
+		["RAY", "And hit him when he's stuck. All right, Spannerblade. First shift."],
+	],
+	"basilisk_return": [
+		["BRAKKA", "A pressure bladder. Put it on the bench before it sneezes."],
+		["RAY", "There's a bit of my uncle's clock stuck to it. He painted that number seven himself."],
+	],
+	"steam_fitted": [
+		["BRAKKA", "Here's your Steam Pommel. The crown's freight mark is stamped on that clock too."],
+		["RAY", "Mark? It was hanging in our shop ten minutes ago."],
+		["BRAKKA", "The engine's pulling more than water. Take the side passage. We need to find where the freight went."],
+	],
+	"mimic_retry": [
+		["BRAKKA", "Watch the lid. It flashes before the kettle jumps. That flash is your chance to guard."],
+	],
+	"basilisk_retry": [
+		["RAY", "Valve open. Stand on the stripe, then dodge sideways before he reaches me."],
+	],
+	"cinder_departure": [
+		["BRAKKA", "The crown sealed the city gates. They stopped sending water to this ward last week."],
+		["RAY", "Does the engine keep a log? I want to see where it found my shop."],
+		["BRAKKA", "My mum kept the logs. She hasn't come home since she took them to the palace."],
+		["RAY", "Then we find her. Which way?"],
+		["BRAKKA", "Ironwood. Freight tram. It needs two small repairs."],
+		["RAY", "You said that about the lift."],
+	],
+	"ironwood_arrival": [
+		["BRAKKA", "The drive belt's under the freight cart. Give it a shove with the Steam Pommel."],
+		["BRAKKA", "A bramble imp nicked the valve wheel. Said it needed steering for its tree."],
+	],
+	"tram_boarding": [
+		["BRAKKA", "Belt and valve wheel are in. That should get us down the hill."],
+		["RAY", "What about the brakes?"],
+		["BRAKKA", "We'll try those at the bottom. Keep any imps that jump aboard off the deck."],
+	],
+	"twins_intro": [
+		["TROLL ON THE LEFT", "Passenger fare. One ogre and one suspiciously small ogre."],
+		["TROLL ON THE RIGHT", "Plus the new crown water surcharge. And a second fare for listening to him explain it."],
+		["RAY", "We brought our own water."],
+		["TROLL ON THE LEFT", "That'll be the baggage surcharge."],
+		["BRAKKA", "Ring the carriage bell while they're winding up. Both heads will turn. Hit the buckle."],
+	],
+	"bridgehook_fitted": [
+		["BRAKKA", "Bridgehook fitted. Press B to grab a distant handle or drag light loot over."],
+		["RAY", "Did they charge us for the hook?"],
+		["BRAKKA", "They charged each other. I left them a receipt."],
+	],
+	"gorge_arrival": [
+		["BRAKKA", "Aim across the gorge and hook the brass ring. That's the footbridge release."],
+	],
+	"reservoir_plans": [
+		["RAY", "A reservoir. Is this why the railway goes out here?"],
+		["BRAKKA", "That's Mum's handwriting. She planned to catch spring runoff here and pipe it to the city."],
+		["RAY", "There's a crown seal across the bottom. Cancelled. Funds diverted to the engine."],
+		["SIR GORRIN", "You're standing on my survey line."],
+	],
+	"gorrin_meeting": [
+		["SIR GORRIN", "Sir Gorrin Vale. I marked this line twenty years ago. King Varruk sent me to bring you to the palace."],
+		["BRAKKA", "Then you know Dama Flintjaw. Where is she?"],
+		["SIR GORRIN", "They put her in the Drowned Guildhall. The wells were running dry, and His Majesty wanted one answer by morning."],
+		["RAY", "What happens if the king finds us first?"],
+		["SIR GORRIN", "I'll report that I found a broken bridge. Take the plans and use the old service crossing."],
+	],
+	"tram_arrival": [
+		["RAY", "Those brakes work quite well."],
+		["BRAKKA", "That was the uphill bit."],
+	],
+	"siding_retry": [
+		["BRAKKA", "Get up, Ray. Watch the imp flash before it charges."],
+	],
+	"tram_retry": [
+		["BRAKKA", "We're still on the rails. Give yourself room to dodge before you swing."],
+	],
+	"twins_retry": [
+		["BRAKKA", "Stay near the bell. Ring when they wind up, then go for the buckle."],
+	],
+	"capital_arrival": [
+		["RAY", "That queue goes all the way around the square. Is there any water in the well?"],
+		["BRAKKA", "There'll be a little when the palace tank fills. Mum wrote the ration chart. She used to queue with everyone else."],
+		["RAY", "We'll get her out. How do we cross?"],
+		["BRAKKA", "Hook that ring. The old waterworks has a service route into the guildhall."],
+	],
+	"waterworks_arrival": [
+		["BRAKKA", "A supply cart's pinning the flow valve. Steam it clear, then hook the sluice ring."],
+	],
+	"voice_in_cell": [
+		["VOICE IN THE CELL", "If that's Brakka's steam fitting, you've scratched the paint on another valve."],
+		["BRAKKA", "That's her. Mum, I'm getting you out."],
+	],
+	"dama_freed": [
+		["BRAKKA", "You could've told me where you were going."],
+		["DAMA", "I thought the king would listen once he saw the intake figures. I should've told you first."],
+		["RAY", "The engine found something from my shop. Is Melaka here somewhere?"],
+		["DAMA", "Under us, in a manner of speaking. Same river bend, many lifetimes later. You're standing where Melaka used to be."],
+		["DAMA", "I approved a trickle from the old river during the drought. The first surge pushed water back through the intake. It flooded the streets on your side."],
+		["BRAKKA", "I tried to call you on the service line. The engine caught that call and pulled Ray through."],
+		["DAMA", "The cassette kept a recording of the moment you left, Ray. Varruk can use it to hold the intake open at your town."],
+	],
+	"kraken_intro": [
+		["WELL KRAKEN", "My subjects may approach. The bucket stays on. It is a crown."],
+		["RAY", "How many subjects do you have?"],
+		["WELL KRAKEN", "Three wells' worth of me."],
+		["DAMA", "Watch for the ripples. Guard the slap or dodge away. Hit the arm once it lands."],
+	],
+	"cistern_arrival": [
+		["DAMA", "Bring the ink pearl to the bench. This used to be my test cistern. I marked the viewing control, but the crown painted over it."],
+	],
+	"ink_fitted": [
+		["DAMA", "Ink Guard fitted. A timed block releases ink. Try it next to the survey mark on the floor."],
+		["RAY", "The ink goes on the floor and not my shoes?"],
+		["BRAKKA", "You have very optimistic shoes."],
+	],
+	"first_window": [
+		["RAY", "That's Uncle's workbench. The water's already under it. Can he hear us?"],
+		["DAMA", "The test window only lets us watch. We can shut the engine down, but the town still needs water."],
+		["BRAKKA", "We brought your reservoir plan. What are we missing?"],
+		["DAMA", "A pressure regulator. The crown sold the spare to the Gilded Ledger Vault."],
+		["BRAKKA", "I know the dragon who runs it. He's going to want receipts."],
+	],
+	"wisp_retry": [
+		["DAMA", "Wait for the wisp to flash, then guard. Let the ink take the hit."],
+	],
+	"kraken_retry": [
+		["DAMA", "Stay outside the ripple until the arm lands. Then move in and swing."],
+	],
+	"vault_arrival": [
+		["BRAKKA", "Lot Seven. That's our regulator. This dragon can repossess a bridge while you're standing on it."],
+		["RAY", "Can he do that legally?"],
+		["BRAKKA", "He wrote the law. Try your Ink Guard on the ledger. Mum says there's an erased entry under the sale."],
+	],
+	"read_emergency_clause": [
+		["RAY", "There it is. Lot Seven. Reserved for public use in a water emergency."],
+		["BRAKKA", "They crossed it out the day Varruk bought his engine. Bring the ledger. He can argue with his own handwriting."],
+	],
+	"vault_catwalk_arrival": [
+		["BRAKKA", "Hook the service ring. We can reach the auction floor under the balcony."],
+	],
+	"wyrm_intro": [
+		["AUDITOR WYRM", "Lot Seven. Do I hear a hundred crowns?"],
+		["RAY", "Section Seven. Public use in a water emergency. There are people queueing at empty wells."],
+		["AUDITOR WYRM", "I take written objections. Your floor is hereby repossessed."],
+		["BRAKKA", "Clear the marked lots. When his stamp jams, strike the clasp under his chin."],
+	],
+	"regulator_released": [
+		["AUDITOR WYRM", "Fine. The regulator is released under Section Seven. I keep the receipt."],
+		["RAY", "Can you stamp it? In case the next person asks us to fight the floor."],
+		["BRAKKA", "Take the counterweight to the bench. We're going out through the drain."],
+	],
+	"counterweight_fitted": [
+		["BRAKKA", "Counterweight Core fitted. Hold G to stand firm in the flow. Press E beside a latch."],
+		["RAY", "A sword with a parking brake. Finally."],
+	],
+	"drain_arrival": [
+		["BRAKKA", "Walk along the dry bank. Step in beside each latch and anchor before the water pushes you away."],
+	],
+	"regulator_handover": [
+		["DAMA", "That's the one. It will feed the first district if we can reopen the sluice at Flint Keep."],
+		["SIR GORRIN", "Varruk sent knights to close it. They have my old orders."],
+		["RAY", "Can you get them to listen?"],
+		["SIR GORRIN", "I'll give them a new order in person. I'll meet you at the intake."],
+	],
+	"wyrm_retry": [
+		["BRAKKA", "The middle aisle stays put. Use it when he marks the rest of the floor."],
+	],
+	"flint_arrival": [
+		["DAMA", "Fit the regulator, then anchor beside the sluice and open it. I'll watch the pressure."],
+		["SIR GORRIN", "I'll get the other knights out of your way. The courtyard captain won't leave his post until he's had breakfast."],
+		["RAY", "That sounds oddly specific."],
+		["SIR GORRIN", "I served under him. It was a difficult posting."],
+	],
+	"crumbs_intro": [
+		["SIR CRUMBS", "I have orders to hold this courtyard until relieved. Breakfast would be a relief."],
+		["RAY", "We're trying to get water to your city."],
+		["SIR CRUMBS", "Then I hope you've allowed for tea."],
+		["BRAKKA", "Use the toast launcher when he winds up for a dive. He'll land to catch it."],
+	],
+	"feather_fitted": [
+		["BRAKKA", "He left his pinion feather and a request for jam. I used the feather for this spring."],
+		["BRAKKA", "Face that switch, dodge with X, then swing with Z before the step is over. It'll reach."],
+	],
+	"second_window": [
+		["DAMA", "The first district has water. I can hear them opening taps from here."],
+		["RAY", "Then why is the water in Uncle's shop getting higher?"],
+		["KING VARRUK", "One district. What about the other six? I ordered the intake reopened. Bring me the cassette and I can send you home."],
+		["RAY", "You could have asked for help before you opened it."],
+		["KING VARRUK", "I did. They brought me a plan that took twenty years."],
+		["BRAKKA", "The reservoir fills faster with the regulator. He can see that for himself when the wells turn."],
+		["RAY", "We shut the intake at the tower. I'll find my own way home."],
+	],
+	"crumbs_retry": [
+		["BRAKKA", "Stay near the launcher. Wait until he lines up the dive, then send him breakfast."],
+	],
+	"tower_arrival": [
+		["BRAKKA", "The tower keeps slipping into its earlier shape. Try T on the Walkman. The tape remembers both versions."],
+		["RAY", "All right. Play the side with the floor on it."],
+	],
+	"moth_intro": [
+		["RAY", "That shadow moved before the thing casting it."],
+		["BRAKKA", "Dodge the shadow. When the Moth lands, match its era with T. If it looks solid, you can hit it."],
+	],
+	"clutch_meeting": [
+		["KING VARRUK", "I can open your shop door from here. Give me the cassette and you'll be home before closing time."],
+		["RAY", "And when the next street floods, whose shop will you put a door in?"],
+		["KING VARRUK", "I have to give my people water."],
+		["DAMA", "The first pumps are running. Open the other gates and the reservoir will supply them. I can stay to show you how."],
+		["KING VARRUK", "I counted how many empty buckets came to the palace each morning. I can count how many leave full."],
+		["BRAKKA", "Ray, find the clutch in the earlier tower. Once you pull it, the crossing will last about as long as the end of the song."],
+		["RAY", "You could come and see the shop."],
+		["BRAKKA", "Someone has to keep one hand on this lever. Go on. I'll see if I can record over the end after you get home."],
+	],
+	"shop_return": [
+		["UNCLE", "Ray? I forgot my keys. Did the cassette work?"],
+		["RAY", "Yeah. Can I keep this one?"],
+		["UNCLE", "Sure. Just remember the grille when you leave."],
+	],
+	"last_recording": [
+		["RAY", "Brakka? Can you hear me?"],
+		["BRAKKA, ON TAPE", "Ray. If this got through, the window can still send a recording. No pipes open. Mum checked."],
+		["BRAKKA, ON TAPE", "The reservoir filled this morning. Gorrin was first in line. The king stood there turning taps with Mum."],
+		["BRAKKA, ON TAPE", "She says that's the important part. I was going to tell you the water tastes like a bucket."],
+		["RAY", "I'll tell her you've got your priorities right."],
+		["RAY", "When you find another tape, put your name on it."],
+	],
+	"ratchet_fitted": [
+		["BRAKKA", "Rewind Ratchet fitted. Face the loose beam and hold Z to send it back to where it belongs."],
+	],
+	"moth_retry": [
+		["BRAKKA", "Watch the shadow first. After it lands, match the Moth's era before you swing."],
+	],
+	"sample_tape": [
+		["RAY", "Uncle's test deck. He records a few seconds of his own voice before he hands a repair back."],
+		["RAY", "I always get the same recording. ‘Ray, sweep under the counter.’"],
+	],
+	"workshop_stamp": [
+		["RAY", "Flintjaw Workshop. There's a little B over the old D."],
+		["BRAKKA", "Mum let me add my initial when I could finish a job without borrowing her hands. I was very fast at carving a B."],
+	],
+	"factory_returns": [
+		["RAY", "The returns bin has a bus token, a drain cover, and half a street sign. I used to wait for the bus under that sign."],
+	],
+	"freight_manifest": [
+		["BRAKKA", "These wagons used to carry pipes out to the reservoir. Now they bring empty ration drums back from the city."],
+	],
+	"ration_notice": [
+		["RAY", "‘First draw reserved for the palace.’ Somebody's scratched a tally underneath."],
+		["BRAKKA", "That's how many days the queue's come back empty."],
+	],
+	"vault_invoice": [
+		["RAY", "The crown sold a public pump to the dragon and spent the money on rent for the same pump."],
+		["BRAKKA", "Oh good. You've worked out the auction."],
+	],
+	"first_water": [
+		["DAMA", "Listen to the pipe. That hollow note is gone. Somebody's turning a tap on the other end."],
+	],
+	"tower_salvage": [
+		["RAY", "They've catalogued a school badge as a bent crown. My school called it a bent badge."],
+	],
+	"return_grille": [
+		["RAY", "The floor's dry under the counter. Same chipped tile, same pile of screws."],
+	],
+}

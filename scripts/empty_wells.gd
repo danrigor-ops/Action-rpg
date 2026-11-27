@@ -71,11 +71,7 @@ func start_empty_wells() -> void:
 	hook_time = 0.0
 	step = "city_bridge"
 	enter("empty_wells", Vector2(68, 125))
-	say([
-		["BRAKKA", "The king locked the main gate. That ring across\nthe channel opens an old service crossing."],
-		["RAY", "Those people are queueing at a dry well."],
-		["BRAKKA", "My mum told the crown where its water was going.\nThey put her in the guild prison for it."],
-	])
+	say_scene("capital_arrival")
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -140,35 +136,27 @@ func use() -> void:
 		"enter_waterworks":
 			step = "waterworks_cart"
 			enter("old_waterworks", Vector2(46, 139))
-			say([["BRAKKA", "A supply cart's wedged against the flow valve.\nSteam it clear, then hook the sluice ring."]])
+			say_scene("waterworks_arrival")
 		"enter_guild":
 			step = "free_dama"
 			enter("guildhall", Vector2(52, 131))
-			say([["VOICE IN THE CELL", "If that sound is Brakka's steam fitting,\nyou've scratched the paint on another valve."]])
+			say_scene("voice_in_cell")
 		"free_dama":
 			dama_free = true
 			step = "enter_court"
-			say([
-				["BRAKKA", "Mum? I've got the plans you drew."],
-				["DAMA", "Good. There was a drought. I signed off on the\nengine because the wells were already failing."],
-				["DAMA", "Now it pulls water through time. If the king\nlocks it onto your tape, Ray, he'll drain your river."],
-				["RAY", "Then we should probably keep my tape away from him."],
-			])
+			say_scene("dama_freed")
 		"enter_court":
 			step = "kraken_intro"
 			health = MAX_HEALTH
 			enter("kraken_court", Vector2(49, 143))
 		"kraken_intro":
 			step = "kraken_fight"
-			say([
-				["WELL KRAKEN", "The bucket stays on. It is a crown."],
-				["DAMA", "Watch the rippling well. Guard the slap or dodge\naside. Hit the arm when it lands."],
-			])
+			say_scene("kraken_intro")
 		"leave_court":
 			step = "craft_ink"
 			health = MAX_HEALTH
 			enter("memory_cistern", Vector2(49, 141))
-			say([["DAMA", "Bring the pearl to the bench. Its ink will show\nus the survey marks through the grime."]])
+			say_scene("cistern_arrival")
 		"craft_ink":
 			if not pearl:
 				return
@@ -176,19 +164,11 @@ func use() -> void:
 			ink_guard = true
 			spawn_imp(Vector2(178, 109), 2, 0.0)
 			step = "reveal_mark"
-			say([
-				["DAMA", "Ink Guard fitted. A timed block releases a puff.\nTry a guard by that spot on the floor."],
-				["RAY", "The ink goes on the floor and not my shoes?"],
-				["BRAKKA", "You have very optimistic shoes."],
-			])
+			say_scene("ink_fitted")
 			tone.play("craft")
 		"read_memory":
 			step = "wells_complete"
-			say([
-				["RAY", "That's the shop. Uncle's standing in floodwater."],
-				["DAMA", "That was a test opening. We can shut it, but we\nneed to get the reservoir running first."],
-				["BRAKKA", "We need a regulator. I know a dragon with one.\nHe's going to want receipts."],
-			])
+			say_scene("first_window")
 
 func throw_hook() -> void:
 	var ready := hook_time <= 0.0
@@ -304,14 +284,14 @@ func hurt() -> void:
 	if room == "memory_cistern":
 		enter("memory_cistern", Vector2(49, 141))
 		spawn_imp(Vector2(178, 109), 2, 0.0)
-		say([["DAMA", "Wait for the wisp to flash, then guard."]])
+		say_scene("wisp_retry")
 		return
 	enter("kraken_court", Vector2(64, 154))
 	kraken_hp = 3
 	kraken_round = 0
 	kraken_state = "rest"
 	kraken_time = 1.15
-	say([["DAMA", "The well ripples first. Stay outside the ring\nuntil the arm lands."]])
+	say_scene("kraken_retry")
 
 func room_background() -> Texture2D:
 	return WELL_ART[room] if chapter_three else super.room_background()

@@ -71,11 +71,7 @@ func start_ledger_vault() -> void:
 	ink_timer = 0.0
 	step = "reveal_ledger"
 	enter("ledger_registry", Vector2(64, 128))
-	say([
-		["BRAKKA", "The regulator's in Lot Seven. This dragon can\nrepossess a bridge while you're standing on it."],
-		["RAY", "Can he do that legally?"],
-		["BRAKKA", "He wrote the law. Find the erased entry and\nwe'll have something to show him."],
-	])
+	say_scene("vault_arrival")
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -144,47 +140,33 @@ func use() -> void:
 	match step:
 		"read_ledger":
 			step = "enter_catwalk"
-			say([
-				["RAY", "There it is. Lot Seven. The line underneath says\n'reserved for municipal use in an emergency.'"],
-				["BRAKKA", "Bring the ledger. The auctioneer likes rules\nmore than he likes money. Almost."],
-			])
+			say_scene("read_emergency_clause")
 		"enter_catwalk":
 			step = "vault_ring"
 			enter("vault_catwalk", Vector2(61, 123))
-			say([["BRAKKA", "Hook that service ring. We'll come in under\nthe auction balcony."]])
+			say_scene("vault_catwalk_arrival")
 		"enter_auction":
 			step = "wyrm_intro"
 			enter("wyrm_auction", Vector2(70, 143))
 		"wyrm_intro":
 			step = "wyrm_fight"
-			say([
-				["AUDITOR WYRM", "Lot Seven. Do I hear a hundred crowns?"],
-				["RAY", "I have a copy of the emergency clause."],
-				["AUDITOR WYRM", "Then I am repossessing the floor you brought it on."],
-				["BRAKKA", "Stay off the marked lots. When his stamp jams,\nhit the clasp under his chin."],
-			])
+			say_scene("wyrm_intro")
 		"take_regulator":
 			has_regulator = true
 			step = "craft_counterweight"
-			say([
-				["AUDITOR WYRM", "Very well. The regulator is released under\nSection Seven. I keep the receipt."],
-				["BRAKKA", "Bring that counterweight to the bench. The\ndrain's our way out, and it's running hard."],
-			])
+			say_scene("regulator_released")
 		"craft_counterweight":
 			if not weight_loot:
 				return
 			counterweight_core = true
 			weight_loot = false
 			step = "enter_drain"
-			say([
-				["BRAKKA", "Counterweight Core fitted. Hold G to anchor\nagainst the current. Press E to work a latch."],
-				["RAY", "A sword with a parking brake. Finally."],
-			])
+			say_scene("counterweight_fitted")
 			tone.play("craft")
 		"enter_drain":
 			step = "drain_latch"
 			enter("vault_drain", DRAIN_SPAWN)
-			say([["BRAKKA", "Walk along the dry bank and step up beside each\nlatch. Anchor before the water pushes you off."]])
+			say_scene("drain_arrival")
 		"drain_latch":
 			if not in_current() or not anchored():
 				announce("Step into the flow, hold G, then press E", "interact")
@@ -197,11 +179,7 @@ func use() -> void:
 				announce("First latch released", "loot")
 		"deliver_regulator":
 			step = "vault_clear"
-			say([
-				["DAMA", "You got the regulator. We can start feeding\nwater to the first district."],
-				["SIR GORRIN", "The king has sent his knights to Flint Keep.\nGet the regulator there before they close the sluice."],
-				["RAY", "Does any part of this kingdom have an easy exit?"],
-			])
+			say_scene("regulator_handover")
 
 func throw_hook() -> void:
 	var ready := hook_time <= 0.0
@@ -329,7 +307,7 @@ func hurt() -> void:
 	wyrm_timer = 1.25
 	invoices.clear()
 	invoice_velocity.clear()
-	say([["BRAKKA", "The center aisle stays put. Use it when he marks\nthe rest of the floor."]])
+	say_scene("wyrm_retry")
 
 func room_title() -> String:
 	return VAULT_TITLES[room] if chapter_four else super.room_title()

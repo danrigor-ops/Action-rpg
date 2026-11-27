@@ -64,10 +64,7 @@ func start_side_b() -> void:
 	health = MAX_HEALTH
 	step = "tower_crossing"
 	enter("clock_approach", Vector2(58, 123))
-	say([
-		["BRAKKA", "The tower's flickering between now and before\nthe engine broke. Try the Walkman here."],
-		["RAY", "Right. Play the side with the floor on it."],
-	])
+	say_scene("tower_arrival")
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -149,15 +146,12 @@ func use() -> void:
 			enter("clock_chamber", Vector2(49, 141))
 		"moth_intro":
 			step = "moth_fight"
-			say([
-				["BRAKKA", "The shadow lands before the Moth does. Dodge\nthe shadow, then watch which era the Moth is in."],
-				["BRAKKA", "Press T if it's out of phase. Strike when you\ncan see it clearly."],
-			])
+			say_scene("moth_intro")
 		"clutch_access":
 			step = "stop_clutch"
 			past = false
 			enter("clutch_room", Vector2(53, 145))
-			say([["BRAKKA", "Play the earlier era and pull the clutch.\nI'll hold the crossing while you run."]])
+			say_scene("clutch_meeting")
 		"stop_clutch":
 			if not past:
 				announce("Play the earlier tower with T first", "interact")
@@ -169,19 +163,15 @@ func use() -> void:
 			step = "end_tape"
 			past = false
 			enter("return_shop", Vector2(82, 147))
-			say([["UNCLE", "Ray? Closing time. Don't forget that tape."]])
+			say_scene("shop_return")
 		"end_tape":
 			step = "story_complete"
-			say([
-				["RAY", "Brakka? Can you hear me?"],
-				["BRAKKA, ON TAPE", "The reservoir filled this morning. Mum says I\nshould tell you that first."],
-				["BRAKKA, ON TAPE", "I was going to tell you the water tastes like\na bucket, but apparently that can wait."],
-			])
+			say_scene("last_recording")
 		"craft_ratchet":
 			cocoon = false
 			ratchet = true
 			step = "annex_charge"
-			say([["BRAKKA", "Rewind Ratchet fitted. Face the loose beam and\nhold Z to send it back to where it belongs."]])
+			say_scene("ratchet_fitted")
 		"annex_cache":
 			scrap += 3
 			step = "annex_complete"
@@ -259,7 +249,7 @@ func hurt() -> void:
 	moth_state = "rest"
 	moth_time = 1.15
 	enter("clock_chamber", Vector2(59, 146))
-	say([["BRAKKA", "Watch the shadow. Dodge first, then match the era."]])
+	say_scene("moth_retry")
 
 func open_ratchet_annex() -> void:
 	complete = false

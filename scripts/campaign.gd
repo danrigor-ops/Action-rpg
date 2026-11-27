@@ -76,22 +76,14 @@ func _input(event: InputEvent) -> void:
 
 func finish_chapter_one() -> void:
 	step = "ironwood_gate"
-	say([
-		["BRAKKA", "Shortcut open. Also, the city gates just slammed shut."],
-		["RAY", "Was that the foreman's doing?"],
-		["BRAKKA", "Royal orders. We'll take the freight tram through\nIronwood. It only needs two small repairs."],
-		["RAY", "You said that about the lift."],
-	])
+	say_scene("cinder_departure")
 
 func start_ironwood() -> void:
 	chapter_two = true
 	step = "tram_parts"
 	enter("ironwood", Vector2(39, 125))
 	spawn_imp(Vector2(211, 111), 3)
-	say([
-		["BRAKKA", "The drive belt's under that freight cart. Give it\na shove with the Steam Pommel."],
-		["BRAKKA", "As for the valve wheel, the bramble imp has it.\nTold me it needed a steering wheel for its tree."],
-	])
+	say_scene("ironwood_arrival")
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -172,20 +164,12 @@ func use() -> void:
 			health = MAX_HEALTH
 			enter("tram", Vector2(132, 133))
 			spawn_imp(Vector2(300, 128), 2, 1.0)
-			say([
-				["BRAKKA", "New belt, new valve. That's all it took."],
-				["RAY", "What about brakes?"],
-				["BRAKKA", "I'm testing those when we get there. Keep the\nbramble imps off the deck!"],
-			])
+			say_scene("tram_boarding")
 			tone.play("craft")
 		"toll_intro":
 			step = "toll_fight"
 			twins_time = 1.35
-			say([
-				["TROLL ON THE LEFT", "Passenger fare. One ogre, one very small ogre."],
-				["TROLL ON THE RIGHT", "And a second fare for listening to him explain it."],
-				["BRAKKA", "Ring that bell when they're winding up. They'll\nboth turn to see who's skipping the queue."],
-			])
+			say_scene("twins_intro")
 		"toll_fight":
 			twins_state = "open"
 			twins_time = 2.65
@@ -197,30 +181,18 @@ func use() -> void:
 			bridgehook = true
 			hook_part = false
 			step = "leave_depot"
-			say([
-				["BRAKKA", "I fitted the toll hook to your blade. Press B to\ngrab a distant handle or pull light loot."],
-				["RAY", "Did they charge us for the hook?"],
-				["BRAKKA", "They charged each other."],
-			])
+			say_scene("bridgehook_fitted")
 			tone.play("craft")
 		"leave_depot":
 			step = "bridge"
 			enter("signal", Vector2(97, 125))
-			say([["BRAKKA", "Aim across the gorge and hook the brass ring.\nThat should release the footbridge."]])
+			say_scene("gorge_arrival")
 		"read_plans":
 			step = "gorrin"
-			say([
-				["RAY", "Reservoir plan. This could supply the wells."],
-				["BRAKKA", "That's Mum's handwriting. It says the crown\ncancelled it to pay for the engine."],
-				["VOICE", "You're standing on my survey line."],
-			])
+			say_scene("reservoir_plans")
 		"gorrin":
 			step = "ironwood_clear"
-			say([
-				["SIR GORRIN", "Sir Gorrin Vale. I marked that line twenty years\nago. The king sent me to bring you to the palace."],
-				["RAY", "If you knew the reservoir was here, why didn't\nyou finish it?"],
-				["SIR GORRIN", "Because I followed orders. Keep the plans.\nI never saw you at this crossing."],
-			])
+			say_scene("gorrin_meeting")
 
 func arms_ready() -> bool:
 	return chapter_two or super.arms_ready()
@@ -349,7 +321,7 @@ func tick_tram(delta: float) -> void:
 		step = "toll_intro"
 		health = MAX_HEALTH
 		enter("depot", Vector2(74, 130))
-		say([["RAY", "Those brakes work quite well."], ["BRAKKA", "That was the uphill bit."]])
+		say_scene("tram_arrival")
 
 func tick_twins(delta: float) -> void:
 	twins_time -= delta
@@ -395,12 +367,12 @@ func hurt() -> void:
 		"tram_parts":
 			enter("ironwood", Vector2(49, 123))
 			spawn_imp(Vector2(211, 111), 3)
-			say([["BRAKKA", "Get up, Ray. That imp's still charging for parking."]])
+			say_scene("siding_retry")
 		"ride_tram":
 			enter("tram", Vector2(132, 133))
 			tram_boarders = 0
 			spawn_imp(Vector2(300, 128), 2, 1.15)
-			say([["BRAKKA", "Try again. They'll flash before they lunge."]])
+			say_scene("tram_retry")
 		"toll_fight":
 			enter("depot", Vector2(162, 145))
 			twins = TWIN_HOME
@@ -408,7 +380,7 @@ func hurt() -> void:
 			twins_hp = 4
 			twins_hits = 0
 			twins_time = 1.6
-			say([["BRAKKA", "Stay near the bell. Ring it while they wind up."]])
+			say_scene("twins_retry")
 
 func room_background() -> Texture2D:
 	return IRONWOOD_BACKGROUNDS[room] if chapter_two else super.room_background()
