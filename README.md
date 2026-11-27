@@ -9,6 +9,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 - Press **E** on the title screen to start in Melaka and play the chapters in order.
 - Press **2** to go straight to **The Ironwood Road**, with the Steam Pommel equipped.
 - Press **3** to go straight to **The City of Empty Wells**, with the Steam Pommel and Bridgehook equipped.
+- Press **4** to go straight to **The Dragon’s Fine Print**, with the Steam Pommel, Bridgehook, and Ink Guard equipped.
 
 | Key | Action |
 | --- | --- |
@@ -19,6 +20,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | C | Guard. Time it with a creature's tell for a perfect guard. After crafting the Ink Guard, use it to reveal hidden marks. |
 | V | Fire steam after acquiring a pressure tool or the Steam Pommel |
 | B | Fire the Bridgehook after crafting it |
+| G (hold) | Plant the Counterweight Core to stand firm against the current |
 | Esc | Pause or resume |
 
 Follow the gold markers for interactions. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
@@ -31,11 +33,14 @@ Follow the gold markers for interactions. Walk over glowing loot to collect it. 
 
 **3. The City of Empty Wells.** Use both weapon fittings to reach the Drowned Guildhall and free Dama. At the Three-Well Court, watch the marked ripples. Dodge out of the slap radius or guard just before impact, then strike the exposed arm. Bring the ink pearl to Dama's workbench. The Ink Guard can interrupt the cistern wisp and expose a hidden survey mark that opens the crown engine's test window.
 
+**4. The Dragon’s Fine Print.** Reveal the erased ledger entry with the Ink Guard and hook the catwalk to reach the auction. Guard or dodge the flaming invoices, move away from marked lots, then strike when the Auditor Wyrm’s stamp jams. Collect the counterweight and pressure regulator. After crafting the Counterweight Core, use the dry bank to get beside each drain latch, step into the channel, and press E while holding G.
+
 ## Project layout
 
 - `scenes/main.tscn` is the entry scene.
 - `scripts/game.gd` contains shared systems and Chapter 1.
 - `scripts/campaign.gd` contains Chapter 2 and its transition.
 - `scripts/empty_wells.gd` contains Chapter 3 and its transition.
+- `scripts/ledger_vault.gd` contains Chapter 4 and its transition.
 - `scripts/tone.gd` generates the sound effects.
 - `art/` contains the pixel-art backgrounds and sprites.

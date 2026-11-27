@@ -94,8 +94,11 @@ func _physics_process(delta: float) -> void:
 				step = "leave_court"
 				announce("Ink pearl collected", "loot")
 		"wells_complete":
-			complete = true
-			tone.play("clear")
+			finish_chapter_three()
+
+func finish_chapter_three() -> void:
+	complete = true
+	tone.play("clear")
 
 func blocked(point: Vector2) -> bool:
 	if super.blocked(point):
@@ -461,6 +464,9 @@ func draw_cast() -> void:
 				var tint := GOLD if imp_state == "tell" and int(time * 18.0) % 2 == 0 else INK_COLOR
 				draw_actor(KRAKEN, imp, ray.x < imp.x, tint, 0.75, 3 + sin(time * 7.0) * 2.0)
 	draw_hook_line()
+	draw_ink_burst()
+
+func draw_ink_burst() -> void:
 	if ink_timer > 0.0:
 		for index in range(10):
 			var offset := Vector2.from_angle(index * TAU / 10.0) * (7.0 + (0.55 - ink_timer) * 25)
