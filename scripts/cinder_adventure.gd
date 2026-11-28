@@ -1,0 +1,701 @@
+extends "res://scripts/side_b.gd"
+
+const ROOM_LABELS := {
+	"cinder_square": "CINDER WARD / MARKET SQUARE",
+	"pump_steps": "CINDER WARD / COLLAPSED STAIR",
+	"old_pump": "CINDER WARD / OLD PUMP HOUSE",
+	"f_hall": "FURNACE WORKS / PRESSURE HALL",
+	"f_stores": "FURNACE WORKS / STORES",
+	"f_cooling": "FURNACE WORKS / COOLING GALLERY",
+	"f_pressure": "FURNACE WORKS / TOOL CAGE",
+	"f_gantry": "FURNACE WORKS / SALVAGE GANTRY",
+	"f_dispatch": "FURNACE WORKS / BOILER BULKHEAD",
+}
+const ROOM_MAP := {
+	"workshop": Vector2(28, 69), "cinder_square": Vector2(28, 115),
+	"pump_steps": Vector2(28, 161), "old_pump": Vector2(140, 161),
+	"f_hall": Vector2(140, 69), "f_stores": Vector2(140, 23),
+	"f_cooling": Vector2(252, 23), "f_pressure": Vector2(252, 69),
+	"f_gantry": Vector2(252, 115), "f_dispatch": Vector2(140, 115),
+	"boss": Vector2(140, 207),
+}
+const MAP_CONNECTIONS := [
+	["workshop", "cinder_square"], ["cinder_square", "pump_steps"], ["pump_steps", "old_pump"],
+	["cinder_square", "f_hall"], ["f_hall", "f_stores"], ["f_hall", "f_cooling"],
+	["f_hall", "f_pressure"], ["f_hall", "f_gantry"], ["f_hall", "f_dispatch"],
+	["f_pressure", "f_cooling"], ["f_dispatch", "boss"],
+]
+const ROOM_LINKS := {
+	"cinder_square": [
+		[Vector2(47, 81), "workshop", Vector2(180, 163), "Workshop"],
+		[Vector2(337, 82), "f_hall", Vector2(55, 159), "Furnace"],
+		[Vector2(46, 172), "pump_steps", Vector2(65, 125), "Old stair"],
+		[Vector2(338, 171), "tram", Vector2.ZERO, "Tram depot"],
+	],
+	"f_hall": [
+		[Vector2(35, 171), "cinder_square", Vector2(311, 93), "Cinder Ward"],
+		[Vector2(43, 82), "f_stores", Vector2(70, 166), "Stores"],
+		[Vector2(185, 80), "f_cooling", Vector2(62, 164), "Cooling"],
+		[Vector2(341, 82), "f_pressure", Vector2(50, 155), "Tool cage"],
+		[Vector2(340, 170), "f_gantry", Vector2(60, 160), "Gantry"],
+		[Vector2(186, 175), "f_dispatch", Vector2(61, 157), "Boiler"],
+	],
+	"f_stores": [[Vector2(54, 174), "f_hall", Vector2(65, 102), "Pressure Hall"]],
+	"f_cooling": [
+		[Vector2(40, 173), "f_hall", Vector2(185, 101), "Pressure Hall"],
+		[Vector2(345, 173), "f_pressure", Vector2(314, 155), "Service hatch"],
+	],
+	"f_pressure": [
+		[Vector2(35, 174), "f_hall", Vector2(318, 101), "Pressure Hall"],
+		[Vector2(343, 173), "f_cooling", Vector2(318, 154), "Service hatch"],
+	],
+	"f_gantry": [[Vector2(40, 175), "f_hall", Vector2(314, 160), "Pressure Hall"]],
+	"f_dispatch": [
+		[Vector2(35, 174), "f_hall", Vector2(185, 157), "Pressure Hall"],
+		[Vector2(345, 123), "boss", Vector2(76, 166), "Boiler room"],
+	],
+	"pump_steps": [
+		[Vector2(35, 125), "cinder_square", Vector2(69, 164), "Market Square"],
+		[Vector2(339, 125), "old_pump", Vector2(62, 137), "Pump house"],
+	],
+	"old_pump": [[Vector2(35, 173), "pump_steps", Vector2(312, 125), "Old stair"]],
+}
+const PLATE := Vector2(218, 139)
+const COOL_CART := Vector2(159, 139)
+const GANTRY_CART := Vector2(224, 126)
+const DISPATCH_CART := Vector2(234, 125)
+const GUARD_START := Vector2(230, 123)
+const GUARD_BOUNDS := Rect2(132, 86, 181, 75)
+
+const ADVENTURE_BACKDROPS := {
+	"cinder_square": preload("res://art/cinder_square.png"),
+	"pump_steps": preload("res://art/pump_steps.png"),
+	"old_pump": preload("res://art/cinder_pump.png"),
+	"f_hall": preload("res://art/furnace_hall.png"),
+	"f_stores": preload("res://art/furnace_stores.png"),
+	"f_cooling": preload("res://art/furnace_cooling.png"),
+	"f_pressure": preload("res://art/furnace_pressure.png"),
+	"f_gantry": preload("res://art/furnace_gantry.png"),
+	"f_dispatch": preload("res://art/furnace_dispatch.png"),
+}
+
+var cinder_active := false
+var map_open := false
+var visited: Dictionary = {}
+var stores_key := false
+var cooling_blocked := false
+var cooling_valve := false
+var dispatch_valve := false
+var bulkhead_clear := false
+var tool_loan := false
+var cage_cleared := false
+var service_hatch := false
+var gantry_clear := false
+var gantry_reward := false
+var pump_running := false
+var pump_reward := false
+var spring_repaired := false
+var pending_hearts := 0
+var depot_clear := false
+var foreman_defeated := false
+var merchant_met := false
+var lunch_returned := false
+var hub_past := false
+var hub_walkman_ready := false
+var saved_siding_step := ""
+var cage_guard := GUARD_START
+var cage_hp := 3
+var cage_state := "sleep"
+var cage_timer := 0.0
+var cage_aim := Vector2.ZERO
+var canteen_loot := false
+
+func _ready() -> void:
+	super._ready()
+	bind_key("cinder_map", KEY_M)
+
+func _input(event: InputEvent) -> void:
+	if map_open:
+		if not event.is_echo() and (event.is_action_pressed("cinder_map") or event.is_action_pressed("use") or event.is_action_pressed("pause_game")):
+			map_open = false
+			paused = false
+		return
+	if cinder_active and not title_screen and not event.is_echo():
+		if event.is_action_pressed("cinder_map") and dialogue.is_empty():
+			map_open = true
+			paused = true
+			return
+		if event.is_action_pressed("walkman") and not paused and dialogue.is_empty():
+			if room == "pump_steps":
+				shift_old_stair()
+			else:
+				announce("The tape catches an echo by the old stair.", "interact")
+			return
+	super._input(event)
+
+func _draw() -> void:
+	super._draw()
+	if map_open:
+		draw_cinder_map()
+
+func start_selected_chapter(chapter: int) -> void:
+	cinder_active = false
+	super.start_selected_chapter(chapter)
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if cinder_active and not paused and dialogue.is_empty():
+		if room == "f_pressure" and not cage_cleared:
+			tick_cage_guard(delta)
+		if room == "boss" and step == "return":
+			foreman_defeated = true
+
+func begin_cinder_adventure() -> void:
+	cinder_active = true
+	step = "cinder_explore"
+	visited["workshop"] = true
+	go_cinder("cinder_square", Vector2(80, 105))
+	say_scene("cinder_hub_intro")
+
+func go_cinder(next_room: String, spawn: Vector2) -> void:
+	enter(next_room, spawn)
+	visited[next_room] = true
+	if next_room == "f_pressure" and not cage_cleared:
+		cage_guard = GUARD_START
+		cage_hp = 3
+		cage_state = "sleep"
+		cage_timer = 0.6
+
+func links_here() -> Array:
+	if room == "workshop":
+		return [[Vector2(205, 177), "cinder_square", Vector2(72, 103), "Market Square"]]
+	if room == "boss":
+		return [[Vector2(31, 161), "f_dispatch", Vector2(317, 123), "Bulkhead"]]
+	return ROOM_LINKS.get(room, [])
+
+func actions_here() -> Array:
+	match room:
+		"cinder_square":
+			return [[Vector2(145, 111), "merchant", "Ration vendor"],
+				[Vector2(222, 104), "notice", "Route board"]]
+		"f_stores":
+			return [[Vector2(294, 105), "stores_key", "Stores chest"]]
+		"f_cooling":
+			return [[Vector2(137, 141), "crate_push", "Push trolley"],
+				[Vector2(280, 104), "cool_valve", "Supply valve"]]
+		"f_pressure":
+			return [[Vector2(311, 100), "loan", "Pressure tool"],
+				[Vector2(296, 167), "hatch", "Unbolt hatch"]]
+		"f_gantry":
+			return [[Vector2(299, 124), "gantry_chest", "Heart shard"]]
+		"f_dispatch":
+			return [[Vector2(158, 101), "return_valve", "Return valve"]]
+		"pump_steps":
+			return [[Vector2(145, 124), "broken_stair", "Walkman echo"]]
+		"old_pump":
+			return [[Vector2(178, 125), "pump", "Seized impeller"],
+				[Vector2(292, 117), "pump_chest", "Heart shard"]]
+		"workshop":
+			return [[WORKBENCH, "bench", "Brakka's bench"]]
+	return []
+
+func near_cinder_action() -> Array:
+	var result: Array = []
+	var distance := 23.0
+	for action in actions_here():
+		var gap := ray.distance_to(action[0])
+		if gap < distance:
+			result = action
+			distance = gap
+	for link in links_here():
+		var gap := ray.distance_to(link[0])
+		if gap < distance:
+			result = [link[0], "travel", link[3], link]
+			distance = gap
+	return result
+
+func target() -> Vector2:
+	if cinder_active:
+		if room == "boss" and step in ["boss", "bladder"]:
+			return super.target()
+		var action := near_cinder_action()
+		return action[0] if not action.is_empty() else Vector2.INF
+	if room == "ironwood" and visited.has("cinder_square") and saved_siding_step.is_empty() and ray.distance_to(Vector2(32, 177)) < 24.0:
+		return Vector2(32, 177)
+	return super.target()
+
+func inspect_story_prop() -> bool:
+	return false if cinder_active else super.inspect_story_prop()
+
+func use() -> void:
+	if not title_screen and not paused and dialogue.is_empty():
+		if room == "ironwood" and visited.has("cinder_square") and ray.distance_to(Vector2(32, 177)) <= 22.0:
+			saved_siding_step = step
+			chapter_two = false
+			cinder_active = true
+			step = "cinder_explore"
+			go_cinder("cinder_square", Vector2(312, 168))
+			return
+		if step == "leave_shop" and not cinder_active and room == "workshop" and ray.distance_to(WORKSHOP_DOOR) <= 22.0:
+			begin_cinder_adventure()
+			return
+	if not cinder_active or paused or complete or not dialogue.is_empty():
+		super.use()
+		return
+	if room == "boss" and step in ["boss", "bladder"]:
+		super.use()
+		return
+	var action := near_cinder_action()
+	if action.is_empty():
+		return
+	if action[1] == "travel":
+		take_cinder_link(action[3])
+	else:
+		perform_cinder_action(action[1])
+
+func take_cinder_link(link: Array) -> void:
+	var destination: String = link[1]
+	if destination == "f_pressure" and room == "f_hall" and not stores_key:
+		say_scene("cinder_locked_cage")
+		return
+	if (room == "f_pressure" and destination == "f_cooling") or (room == "f_cooling" and destination == "f_pressure"):
+		if not service_hatch:
+			announce("Bolted from the tool-cage side", "interact")
+			return
+	if destination == "old_pump" and not spring_repaired:
+		announce("Stair collapsed. The cassette crackles nearby.", "interact")
+		return
+	if destination == "boss":
+		if not (cooling_valve and dispatch_valve and bulkhead_clear):
+			say_scene("cinder_bulkhead_locked")
+			return
+		if foreman_defeated:
+			announce("Boiler safe. Bring the bladder to Brakka.", "interact")
+			return
+		step = "boss"
+		boss = BOSS_HOME
+		boss_health = 3
+		boss_state = "idle"
+		boss_time = 1.4
+		go_cinder(destination, link[2])
+		say_scene("basilisk_intro")
+		return
+	if destination == "tram":
+		if not forged or not depot_clear:
+			say_scene("cinder_depot_locked")
+			return
+		cinder_active = false
+		if saved_siding_step.is_empty():
+			start_ironwood()
+		else:
+			chapter_two = true
+			step = saved_siding_step
+			saved_siding_step = ""
+			enter("ironwood", Vector2(43, 158))
+		return
+	if room == "boss":
+		step = "cinder_explore"
+	go_cinder(destination, link[2])
+
+func perform_cinder_action(action: String) -> void:
+	match action:
+		"merchant":
+			merchant_met = true
+			if canteen_loot and not lunch_returned:
+				lunch_returned = true
+				scrap += 3
+				health = health_capacity()
+				say_scene("cinder_lunch_return")
+			else:
+				say_scene("cinder_vendor" if not lunch_returned else "cinder_vendor_after")
+		"notice":
+			map_open = true
+			paused = true
+		"stores_key":
+			if not stores_key:
+				stores_key = true
+				scrap += 1
+				canteen_loot = true
+				announce("Tool-cage key, bronze scrap, and a lunch tin", "loot")
+			else:
+				announce("The chest is empty.", "interact")
+		"crate_push":
+			if not cooling_blocked:
+				cooling_blocked = true
+				announce("Trolley on plate. Cooling fan stopped.", "hit")
+		"cool_valve":
+			if not cooling_blocked:
+				say_scene("cinder_fan_hint")
+			elif not cooling_valve:
+				cooling_valve = true
+				announce("Supply line pressurized", "steam")
+		"loan":
+			if not cage_cleared:
+				announce("The cage keeper is still guarding it.", "interact")
+			elif not tool_loan:
+				tool_loan = true
+				say_scene("cinder_loan_tool")
+		"hatch":
+			if cage_cleared:
+				service_hatch = true
+				announce("Service loop open to the cooling gallery", "loot")
+			else:
+				announce("Clear the keeper before unbolting the hatch.", "interact")
+		"return_valve":
+			if not tool_loan:
+				say_scene("cinder_tool_hint")
+			elif not dispatch_valve:
+				announce("The return wheel is seized. Try steam.", "interact")
+		"gantry_chest":
+			if not gantry_clear:
+				announce("The chest is beyond the jammed trolley.", "interact")
+			elif not gantry_reward:
+				gantry_reward = true
+				collect_heart_shard()
+		"broken_stair":
+			say_scene("cinder_stair_hint")
+		"pump":
+			say_scene("cinder_pump_hint" if not pump_running else "cinder_pump_running")
+		"pump_chest":
+			if not pump_running:
+				announce("The shutter is locked by the seized impeller.", "interact")
+			elif not pump_reward:
+				pump_reward = true
+				collect_heart_shard()
+		"bench":
+			if bladder and not forged and scrap >= 2:
+				scrap -= 2
+				bladder = false
+				forged = true
+				hub_walkman_ready = true
+				health = health_capacity()
+				say_scene("cinder_forge")
+			elif tool_loan and not hub_walkman_ready:
+				say_scene("cinder_walkman_repair")
+				hub_walkman_ready = true
+			else:
+				health = health_capacity()
+				say_scene("cinder_bench_hint")
+
+func collect_heart_shard() -> void:
+	pending_hearts += 1
+	if pending_hearts == 2:
+		bonus_hearts += 1
+		pending_hearts = 0
+		health = health_capacity()
+		announce("Heart completed! Maximum health +1", "clear")
+	else:
+		announce("Heart shard 1 / 2. Find its other half.", "loot")
+
+func shift_old_stair() -> void:
+	if not hub_walkman_ready:
+		say_scene("cinder_stair_unready")
+		return
+	if ray.x > 154.0 and ray.x < 260.0 and hub_past:
+		announce("Reach a landing before changing eras.", "interact")
+		return
+	hub_past = not hub_past
+	if hub_past:
+		spring_repaired = true
+		announce("Earlier stair restored. The beam has caught.", "bell")
+	else:
+		announce("Present stair. The restored beam remains.", "bell")
+
+func allows_steam() -> bool:
+	return tool_loan or super.allows_steam()
+
+func steam() -> void:
+	var ready := steam_recovery <= 0.0
+	super.steam()
+	if not cinder_active or not ready or steam_recovery <= 0.0:
+		return
+	match room:
+		"f_dispatch":
+			if aimed_at(Vector2(158, 101), 55.0, 0.65):
+				dispatch_valve = true
+				announce("Return line pressurized", "steam")
+			elif aimed_at(DISPATCH_CART, 58.0, 0.62):
+				bulkhead_clear = true
+				announce("Bulkhead track cleared", "hit")
+		"f_gantry":
+			if aimed_at(GANTRY_CART, 58.0, 0.62):
+				gantry_clear = true
+				announce("Salvage trolley cleared", "hit")
+		"cinder_square":
+			if forged and aimed_at(Vector2(285, 170), 58.0, 0.62):
+				depot_clear = true
+				announce("Tram depot shortcut opened", "clear")
+			elif not forged and aimed_at(Vector2(285, 170), 58.0, 0.62):
+				announce("The borrowed tool lacks the pressure to move it.", "interact")
+		"old_pump":
+			if forged and aimed_at(Vector2(178, 125), 58.0, 0.62):
+				pump_running = true
+				announce("Pump restarted. The reward shutter opened.", "clear")
+			elif not forged:
+				announce("Needs a permanent high-pressure fitting.", "interact")
+
+func arms_ready() -> bool:
+	return cinder_active or super.arms_ready()
+
+func blocked(point: Vector2) -> bool:
+	if not cinder_active:
+		return super.blocked(point)
+	if not SAFE_AREA.has_point(point):
+		return true
+	match room:
+		"workshop":
+			return super.blocked(point)
+		"f_cooling":
+			var at := PLATE if cooling_blocked else COOL_CART
+			return Rect2(at - Vector2(13, 10), Vector2(26, 20)).has_point(point) or (
+				not cooling_blocked and point.x > 245.0 and point.y < 127.0)
+		"f_gantry":
+			var at := GANTRY_CART - Vector2(0, 38) if gantry_clear else GANTRY_CART
+			return Rect2(at - Vector2(13, 10), Vector2(26, 20)).has_point(point) or (
+				not gantry_clear and point.x > 247.0)
+		"f_dispatch":
+			var at := DISPATCH_CART - Vector2(0, 35) if bulkhead_clear else DISPATCH_CART
+			return Rect2(at - Vector2(13, 10), Vector2(26, 20)).has_point(point) or (
+				not bulkhead_clear and point.x > 257.0)
+		"pump_steps":
+			return not spring_repaired and point.x > 153.0 and point.x < 261.0
+		"old_pump":
+			return not pump_running and point.x > 249.0
+		"cinder_square":
+			return (not depot_clear and point.x > 306.0 and point.y > 148.0) or Rect2(111, 84, 64, 18).has_point(point)
+	return false
+
+func strike() -> void:
+	var ready := attack_time <= 0.0 and evade_time <= 0.0
+	super.strike()
+	if cinder_active and room == "f_pressure" and not cage_cleared and ready and attack_time > 0.0 and aimed_at(cage_guard, 31.0, -0.1):
+		if cage_state == "open":
+			cage_hp -= 1
+			tone.play("hit")
+			if cage_hp == 0:
+				cage_cleared = true
+				announce("Cage keeper defeated. Pressure tool released.", "clear")
+			else:
+				cage_state = "sleep"
+				cage_timer = 0.75
+		else:
+			announce("Armoured lid. Wait for the lunge, or parry.", "guard")
+
+func guard() -> void:
+	var ready := guard_recovery <= 0.0
+	super.guard()
+	if cinder_active and room == "f_pressure" and not cage_cleared and ready and guard_time > 0.0 and cage_state == "tell" and aimed_at(cage_guard, 37.0, -0.2):
+		cage_state = "open"
+		cage_timer = 1.8
+		announce("Parry! The keeper's belly is exposed.", "guard")
+
+func tick_cage_guard(delta: float) -> void:
+	cage_timer -= delta
+	match cage_state:
+		"sleep":
+			if cage_timer <= 0.0:
+				cage_guard = cage_guard.move_toward(ray.clamp(GUARD_BOUNDS.position, GUARD_BOUNDS.end), delta * 46.0)
+				if cage_guard.distance_to(ray) < 37.0:
+					cage_state = "tell"
+					cage_timer = 0.65
+					cage_aim = cage_guard.direction_to(ray)
+		"tell":
+			if cage_timer <= 0.0:
+				cage_state = "dash"
+				cage_timer = 0.2
+		"dash":
+			cage_guard = (cage_guard + cage_aim * delta * 125.0).clamp(GUARD_BOUNDS.position, GUARD_BOUNDS.end)
+			if cage_guard.distance_to(ray) < 15.0:
+				if guard_time > 0.0:
+					cage_state = "open"
+					cage_timer = 1.8
+					return
+				hurt()
+			if cage_timer <= 0.0:
+				cage_state = "open"
+				cage_timer = 1.35
+		"open":
+			if cage_timer <= 0.0:
+				cage_state = "sleep"
+				cage_timer = 0.7
+
+func hurt() -> void:
+	if not cinder_active or room == "boss":
+		super.hurt()
+		return
+	if invulnerable > 0.0:
+		return
+	health -= 1
+	invulnerable = 0.9
+	tone.play("hurt")
+	if health <= 0:
+		health = health_capacity()
+		go_cinder(room, Vector2(65, 157))
+		announce("Back at the room entrance. Puzzle progress kept.", "interact")
+
+func room_background() -> Texture2D:
+	if ROOM_LABELS.has(room):
+		return ADVENTURE_BACKDROPS[room]
+	return super.room_background()
+
+func room_title() -> String:
+	return ROOM_LABELS[room] if ROOM_LABELS.has(room) else super.room_title()
+
+func objective_text() -> String:
+	if not cinder_active:
+		return super.objective_text()
+	if room == "boss" and step in ["boss", "bladder"]:
+		return super.objective_text()
+	if forged:
+		return "Explore Cinder Ward or clear the tram depot. M Map / T Echo"
+	if bladder:
+		return "Bring the pressure bladder to Brakka's workshop. M Map"
+	if tool_loan:
+		return "Pressurize both lines, then clear the boiler bulkhead. M Map"
+	return "Find a way to the borrowed pressure tool. M Map"
+
+func controls_text() -> String:
+	if cinder_active:
+		return "WASD Move  E Use  Z Swing  X Dodge  C Guard  V Steam  T Tape  M Map"
+	return super.controls_text()
+
+func draw_room_objects() -> void:
+	if not cinder_active:
+		super.draw_room_objects()
+		if room == "ironwood" and visited.has("cinder_square"):
+			draw_door(Vector2(32, 177))
+			label_at(Vector2(24, 189), "Cinder Ward", 8, MINT)
+		return
+	if room == "boss":
+		super.draw_room_objects()
+		if step == "return":
+			draw_door(Vector2(31, 161))
+		return
+	for link in links_here():
+		draw_door(link[0])
+		label_at(link[0] + Vector2(-16, 13), link[3], 7, CREAM)
+	match room:
+		"cinder_square":
+			draw_market()
+		"f_hall":
+			for index in range(2):
+				var on := cooling_valve if index == 0 else dispatch_valve
+				box(Rect2(158 + index * 40, 119, 22, 8), MINT if on else Color("#a15c59"))
+			label_at(Vector2(155, 115), "SUPPLY   RETURN", 7, GOLD)
+		"f_stores":
+			draw_chest(Vector2(294, 105), stores_key)
+		"f_cooling":
+			draw_rect(Rect2(PLATE - Vector2(17, 11), Vector2(34, 22)), MINT, false)
+			draw_cart(PLATE if cooling_blocked else COOL_CART)
+			draw_wheel(Vector2(280, 104), cooling_valve)
+			if not cooling_blocked:
+				draw_barrier(245, 71, 127)
+				draw_arc(Vector2(278, 102), 17.0, time * 7, time * 7 + 4, 12, Color("#a4b9ba"), 2)
+		"f_pressure":
+			draw_chest(Vector2(311, 100), tool_loan)
+			box(Rect2(281, 161, 29, 9), MINT if service_hatch else Color("#a15c59"))
+		"f_dispatch":
+			draw_wheel(Vector2(158, 101), dispatch_valve)
+			draw_cart(DISPATCH_CART - Vector2(0, 35) if bulkhead_clear else DISPATCH_CART)
+			if not bulkhead_clear:
+				draw_barrier(257, 74, 183)
+		"f_gantry":
+			draw_cart(GANTRY_CART - Vector2(0, 38) if gantry_clear else GANTRY_CART)
+			draw_chest(Vector2(299, 124), gantry_reward)
+		"pump_steps":
+			draw_crossing(153, 261, Vector2(205, 125), spring_repaired)
+			if not spring_repaired:
+				for at in [Vector2(172, 148), Vector2(220, 98)]:
+					draw_line(at, at + Vector2(18, 4), GOLD, 4)
+				draw_tape(Vector2(180, 117))
+			if hub_past:
+				box(Rect2(13, 64, 358, 130), Color("#a4cbb019"))
+		"old_pump":
+			draw_wheel(Vector2(178, 125), pump_running)
+			if not pump_running:
+				draw_barrier(250, 72, 183)
+			draw_chest(Vector2(292, 117), pump_reward)
+	draw_marker(target())
+
+func draw_market() -> void:
+	draw_actor(GORRIN, Vector2(145, 111), false, Color("#c7b88a"))
+	label_at(Vector2(116, 91), "RATIONS", 8, GOLD)
+	box(Rect2(209, 86, 27, 19), INK)
+	label_at(Vector2(213, 99), "MAP", 8, GOLD)
+	if not depot_clear:
+		draw_cart(Vector2(285, 170))
+		draw_barrier(306, 149, 188)
+	if not merchant_met:
+		draw_marker(Vector2(145, 111))
+
+func draw_wheel(at: Vector2, is_on: bool) -> void:
+	var color := MINT if is_on else GOLD
+	draw_arc(at, 9, 0, TAU, 14, color, 2)
+	var angle := time * 2.0 if is_on else 0.0
+	var spoke := Vector2.from_angle(angle) * 7.0
+	draw_line(at - spoke, at + spoke, color, 2)
+
+func draw_chest(at: Vector2, opened: bool) -> void:
+	box(Rect2(at - Vector2(10, 10), Vector2(20, 14)), INK)
+	box(Rect2(at - Vector2(8, 8), Vector2(16, 10)), Color("#8d574b"))
+	box(Rect2(at - Vector2(8, 8), Vector2(16, 2)), MINT if opened else GOLD)
+	box(Rect2(at + Vector2(-1, -5), Vector2(3, 3)), GOLD)
+	if opened:
+		box(Rect2(at - Vector2(7, 6), Vector2(14, 5)), INK)
+
+func draw_cast() -> void:
+	if not cinder_active or room in ["boss", "workshop"]:
+		super.draw_cast()
+		return
+	if room == "f_pressure" and not cage_cleared:
+		draw_actor(MIMIC, cage_guard, ray.x < cage_guard.x, MINT if cage_state == "open" else Color.WHITE, 1.6)
+		if cage_state == "tell":
+			label_at(cage_guard - Vector2(2, 25), "!", 11, GOLD)
+	if room == "cinder_square" and merchant_met:
+		draw_actor(BRAKKA, Vector2(90, 92), false)
+	draw_ray()
+	if steam_time > 0.0:
+		for index in range(8):
+			var at := steam_origin + steam_direction * (12 + index * 6) + steam_direction.orthogonal() * sin(index * 2.1) * index
+			box(Rect2(at.round(), Vector2(3, 3)), Color(MINT, minf(1.0, steam_time * 5.0)))
+
+func draw_hud() -> void:
+	super.draw_hud()
+	if cinder_active and room == "f_pressure" and not cage_cleared:
+		box(Rect2(324, 19, 45, 5), Color("#563747"))
+		box(Rect2(325, 20, cage_hp * 14, 3), GOLD)
+
+func draw_cinder_map() -> void:
+	box(Rect2(8, 33, 368, 164), INK)
+	draw_rect(Rect2(9, 34, 366, 162), GOLD, false)
+	label_at(Vector2(17, 46), "CINDER WARD & FURNACE WORKS", 10, GOLD)
+	label_at(Vector2(230, 46), "M / E / ESC  Close", 8, MINT)
+	for edge in MAP_CONNECTIONS:
+		var from: Vector2 = ROOM_MAP[edge[0]] * Vector2(1, 0.59) + Vector2(0, 49)
+		var to: Vector2 = ROOM_MAP[edge[1]] * Vector2(1, 0.59) + Vector2(0, 49)
+		draw_line(from + Vector2(45, 9), to + Vector2(45, 9), Color("#66535f"), 1)
+	for key in ROOM_MAP:
+		var top: Vector2 = ROOM_MAP[key] * Vector2(1, 0.59) + Vector2(0, 49)
+		var is_current: bool = room == key
+		var known := visited.has(key)
+		box(Rect2(top, Vector2(94, 20)), Color("#514551") if known else Color("#2f2938"))
+		draw_rect(Rect2(top, Vector2(94, 20)), MINT if is_current else Color("#8e6a5c"), false)
+		var title: String = short_room_name(key) if known else "?"
+		label_at(top + Vector2(4, 13), title, 8, MINT if is_current else CREAM)
+	label_at(Vector2(20, 190), "Supply %s  Return %s  /  Shards %d/2  /  Hearts %d" % [
+		"ON" if cooling_valve else "OFF", "ON" if dispatch_valve else "OFF", pending_hearts, health_capacity()], 8, GOLD)
+
+func short_room_name(key: String) -> String:
+	match key:
+		"workshop": return "Brakka's Workshop"
+		"boss": return "Boiler Room"
+		"cinder_square": return "Market Square"
+		"pump_steps": return "Collapsed Stair"
+		"old_pump": return "Old Pump House"
+		"f_hall": return "Pressure Hall"
+		"f_stores": return "Stores"
+		"f_cooling": return "Cooling Gallery"
+		"f_pressure": return "Tool Cage"
+		"f_gantry": return "Salvage Gantry"
+		"f_dispatch": return "Bulkhead"
+	return key

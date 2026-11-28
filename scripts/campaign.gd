@@ -152,7 +152,7 @@ func use() -> void:
 			start_ironwood()
 		"repair_tram":
 			step = "ride_tram"
-			health = MAX_HEALTH
+			health = health_capacity()
 			enter("tram", Vector2(132, 133))
 			spawn_imp(Vector2(300, 128), 2, 1.0)
 			say_scene("tram_boarding")
@@ -310,7 +310,7 @@ func tick_tram(delta: float) -> void:
 		announce("Another passenger has boarded", "charge")
 	else:
 		step = "toll_intro"
-		health = MAX_HEALTH
+		health = health_capacity()
 		enter("depot", Vector2(74, 130))
 		say_scene("tram_arrival")
 
@@ -353,7 +353,7 @@ func hurt() -> void:
 	tone.play("hurt")
 	if health > 0:
 		return
-	health = MAX_HEALTH
+	health = health_capacity()
 	match step:
 		"tram_parts":
 			enter("ironwood", Vector2(49, 123))

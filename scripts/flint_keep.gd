@@ -43,7 +43,7 @@ func finish_chapter_four() -> void:
 func start_flint_keep() -> void:
 	chapter_four = false
 	chapter_five = true
-	health = MAX_HEALTH
+	health = health_capacity()
 	step = "fit_regulator"
 	enter("flint_intake", Vector2(58, 91))
 	say_scene("flint_arrival")
@@ -210,7 +210,7 @@ func hurt() -> void:
 	tone.play("hurt")
 	if health > 0:
 		return
-	health = MAX_HEALTH
+	health = health_capacity()
 	enter("flint_court", Vector2(109, 147))
 	crumbs_hp = 3
 	reset_crumbs_pass()

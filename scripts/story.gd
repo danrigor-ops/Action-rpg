@@ -295,4 +295,73 @@ const SCENES := {
 	"return_grille": [
 		["RAY", "The floor's dry under the counter. Same chipped tile, same pile of screws."],
 	],
+	"cinder_hub_intro": [
+		["BRAKKA", "This is Cinder Ward. Workshop behind us, furnace entrance up the east lane. The tram depot is boarded up until the pressure comes back."],
+		["RAY", "And the stairs by the pump house?"],
+		["BRAKKA", "Fell down last winter. You can still hear that pump trying to turn. Ask the ration vendor about the works, or read the route board. M opens the map."],
+	],
+	"cinder_locked_cage": [
+		["RAY", "Tool cage. The door's locked."],
+		["BRAKKA", "The foreman kept the key in Stores, west side of the hall. He never trusted a kettle with a key."],
+	],
+	"cinder_bulkhead_locked": [
+		["BRAKKA", "The boiler door needs pressure in both lines. Supply comes from Cooling. Return is the wheel in this room. Then clear that trolley."],
+		["RAY", "The panel in the hall shows which line is missing. Good."],
+	],
+	"cinder_depot_locked": [
+		["BRAKKA", "We'll need the permanent Steam Pommel to shift that depot barrier. The borrowed tool won't do it."],
+	],
+	"cinder_fan_hint": [
+		["RAY", "The fan blows me off the wheel before I can turn it."],
+		["BRAKKA", "The trolley's beside a weighted plate. Park it on the plate and the fan should stop."],
+	],
+	"cinder_tool_hint": [
+		["BRAKKA", "That wheel is seized. Borrow the pressure tool from the cage and blast it loose."],
+	],
+	"cinder_loan_tool": [
+		["BRAKKA", "Pressure tool released. V to fire. Try it on the return wheel, the bulkhead trolley, and the salvage gantry."],
+		["RAY", "Three jobs from one borrowed tool. The deposit must be terrible."],
+		["BRAKKA", "Bring it to my bench if you want me to check that cassette player while we're nearby."],
+	],
+	"cinder_lunch_return": [
+		["RATION VENDOR", "My lunch tin! I thought the foreman ate it."],
+		["RAY", "It was locked in Stores."],
+		["RATION VENDOR", "Emergency ration, he said. Here. Three pieces of bronze and something hot before you go back in."],
+	],
+	"cinder_vendor": [
+		["RATION VENDOR", "Factory doors are open, pipes are empty. Stores key opens the tool cage. Cooling feeds the supply line. The boiler's at the far bulkhead."],
+		["RATION VENDOR", "If you see my lunch tin in Stores, bring it back. The deposit on that tin cost more than the lunch."],
+	],
+	"cinder_vendor_after": [
+		["RATION VENDOR", "That tin's staying under the counter from now on. You got the pipes going yet?"],
+	],
+	"cinder_stair_hint": [
+		["RAY", "The Walkman's crackling like it did at the lift."],
+		["BRAKKA", "Bring it to my bench once we've got the pressure tool. I can check the little tuning wheel against its gauge."],
+	],
+	"cinder_stair_unready": [
+		["RAY", "I can almost hear footsteps where the stairs used to be."],
+		["BRAKKA", "Let's tune the Walkman at the workshop first."],
+	],
+	"cinder_walkman_repair": [
+		["BRAKKA", "The gauge is picking up the same pulse as your tape. I can tune the Walkman to it."],
+		["BRAKKA", "Try T at the collapsed stair. If the old beam returns, see if you can catch it in its bracket."],
+		["RAY", "I'll try that before I write off all your staircases."],
+	],
+	"cinder_pump_hint": [
+		["BRAKKA", "This impeller needs more force than the borrowed tool can give it. A permanent fitting might get it moving."],
+		["RAY", "And the shutter opens when it turns. I'll remember that."],
+	],
+	"cinder_pump_running": [
+		["RAY", "The pump's turning. I can hear water under the square."],
+		["BRAKKA", "The old pipes still work. Mum would want to see this."],
+	],
+	"cinder_forge": [
+		["BRAKKA", "Steam Pommel fitted. It'll shift the depot barrier and that old pump. I tuned the Walkman while it was on the bench too."],
+		["RAY", "Then let's try the stair before we leave. I want to see what that pump was guarding."],
+		["BRAKKA", "Or we can go straight to the tram. The foreman's clock scrap still has your uncle's paint on it."],
+	],
+	"cinder_bench_hint": [
+		["BRAKKA", "Catch your breath. The bench can wait. We need the boiler's pressure bladder and two scraps for a permanent fitting."],
+	],
 }

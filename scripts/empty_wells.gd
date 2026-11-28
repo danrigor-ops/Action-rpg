@@ -54,7 +54,7 @@ func finish_chapter_two() -> void:
 func start_empty_wells() -> void:
 	chapter_two = false
 	chapter_three = true
-	health = MAX_HEALTH
+	health = health_capacity()
 	hook_time = 0.0
 	step = "city_bridge"
 	enter("empty_wells", Vector2(68, 125))
@@ -134,14 +134,14 @@ func use() -> void:
 			say_scene("dama_freed")
 		"enter_court":
 			step = "kraken_intro"
-			health = MAX_HEALTH
+			health = health_capacity()
 			enter("kraken_court", Vector2(49, 143))
 		"kraken_intro":
 			step = "kraken_fight"
 			say_scene("kraken_intro")
 		"leave_court":
 			step = "craft_ink"
-			health = MAX_HEALTH
+			health = health_capacity()
 			enter("memory_cistern", Vector2(49, 141))
 			say_scene("cistern_arrival")
 		"craft_ink":
@@ -267,7 +267,7 @@ func hurt() -> void:
 	tone.play("hurt")
 	if health > 0:
 		return
-	health = MAX_HEALTH
+	health = health_capacity()
 	if room == "memory_cistern":
 		enter("memory_cistern", Vector2(49, 141))
 		spawn_imp(Vector2(178, 109), 2, 0.0)

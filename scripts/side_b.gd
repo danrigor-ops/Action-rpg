@@ -89,7 +89,7 @@ func finish_chapter_five() -> void:
 func start_side_b() -> void:
 	chapter_five = false
 	chapter_six = true
-	health = MAX_HEALTH
+	health = health_capacity()
 	step = "tower_crossing"
 	enter("clock_approach", Vector2(58, 123))
 	say_scene("tower_arrival")
@@ -270,7 +270,7 @@ func hurt() -> void:
 	tone.play("hurt")
 	if health > 0:
 		return
-	health = MAX_HEALTH
+	health = health_capacity()
 	past = false
 	moth_hp = 3
 	moth_round = 0

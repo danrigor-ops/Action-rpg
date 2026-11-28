@@ -92,6 +92,7 @@ var facing := Vector2.RIGHT
 var moving := false
 var time := 0.0
 var health := MAX_HEALTH
+var bonus_hearts := 0
 var scrap := 0
 var hinge := false
 var hinge_intact := false
@@ -368,7 +369,7 @@ func use() -> void:
 			announce("Furnace open  /  Line up on the marked lane", "steam")
 		"return":
 			step = "craft"
-			health = MAX_HEALTH
+			health = health_capacity()
 			enter("workshop", Vector2(279, 142))
 			say_scene("basilisk_return")
 		"craft":
@@ -383,6 +384,9 @@ func use() -> void:
 		"ward":
 			step = "shortcut"
 			enter("ward", Vector2(211, 115))
+
+func health_capacity() -> int:
+	return MAX_HEALTH + bonus_hearts
 
 func arms_ready() -> bool:
 	return room in ["workshop", "works", "boss", "ward"] and step != "brakka"
@@ -433,8 +437,11 @@ func finish_mimic(intact: bool = false) -> void:
 	step = "hinge"
 	mimic_drop = mimic
 
+func allows_steam() -> bool:
+	return forged or step in ["cart", "enter_boss", "boss", "bladder", "return", "craft"]
+
 func steam() -> void:
-	if not (forged or step in ["cart", "enter_boss", "boss", "bladder", "return", "craft"]):
+	if not allows_steam():
 		return
 	if steam_recovery > 0:
 		return
@@ -552,7 +559,7 @@ func hurt() -> void:
 	tone.play("hurt")
 	if health > 0:
 		return
-	health = MAX_HEALTH
+	health = health_capacity()
 	if step == "mimic":
 		enter("workshop", Vector2(138, 143))
 		mimic = Vector2(241, 133)
@@ -751,7 +758,7 @@ func draw_hud() -> void:
 	box(Rect2(0, 28, 384, 1), Color("#755146"))
 	label_at(Vector2(11, 12), room_title(), 9, GOLD)
 	label_at(Vector2(11, 24), objective_text(), 8)
-	for index in range(MAX_HEALTH):
+	for index in range(health_capacity()):
 		var x := float(323 + index * 10)
 		var color := Color("#ee7b73") if index < health else Color("#56404c")
 		box(Rect2(x, 8, 3, 4), color)

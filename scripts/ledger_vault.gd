@@ -55,7 +55,7 @@ func finish_chapter_three() -> void:
 func start_ledger_vault() -> void:
 	chapter_three = false
 	chapter_four = true
-	health = MAX_HEALTH
+	health = health_capacity()
 	hook_time = 0.0
 	ink_timer = 0.0
 	step = "reveal_ledger"
@@ -288,7 +288,7 @@ func hurt() -> void:
 	tone.play("hurt")
 	if health > 0:
 		return
-	health = MAX_HEALTH
+	health = health_capacity()
 	enter("wyrm_auction", Vector2(178, 157))
 	wyrm_hp = 3
 	wyrm_round = 0

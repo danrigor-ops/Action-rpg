@@ -1,6 +1,6 @@
 # The Last Tape to Grimhollow
 
-A complete six-chapter top-down Godot action RPG. Ray is 16 and repairs cassette players in Melaka in 1997. An unlabelled tape sends him to Grimhollow, a medieval ogre kingdom that runs on steam and salvage.
+A six-chapter playable Godot action RPG prototype with an expanded first region. Ray is 16 and repairs cassette players in Melaka in 1997. An unlabelled tape sends him to Grimhollow, a medieval ogre kingdom that runs on steam and salvage.
 
 ## Play
 
@@ -23,7 +23,8 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | B | Fire the Bridgehook after crafting it |
 | G (hold) | Plant the Counterweight Core to stand firm against the current |
 | X then Z | Use the Feather Spring for a longer dodge strike |
-| T | Use the Walkman to switch between eras in the Crown Engine Tower |
+| T | Tune the old stair in Cinder Ward after the workshop repair, or switch eras in the Crown Engine Tower |
+| M | Open the discovered-room map in Cinder Ward and the furnace |
 | R | Open the postgame Clockwork Annex from the ending screen |
 | Z (hold) | Charge the Rewind Ratchet in the annex after crafting it |
 | Esc | Pause or resume |
@@ -32,7 +33,11 @@ Follow the gold markers for main interactions. When **E Inspect** appears, you c
 
 ## Chapters included
 
-**1. A Stranger in the Furnace.** In the boiler room, open the marked valve, stand on the painted lane until the basilisk locks on, then dodge aside. Strike when it gets stuck. Bring its pressure bladder and two scrap bronze to Brakka to craft the Steam Pommel. Open the market shortcut and take the east exit to Chapter 2.
+**1. A Stranger in the Furnace.** Explore Cinder Ward's market, workshop, and collapsed stair. The Furnace Works has a central hall with Stores, Cooling Gallery, Tool Cage, Salvage Gantry, and Bulkhead branches. Find the tool-cage key in Stores, stop the cooling fan by pushing its trolley onto the plate, and defeat the armoured kettle keeper to borrow the pressure tool. A parry or a dodged lunge exposes its belly. Unbolt the service hatch to connect the tool wing back to Cooling. Steam frees the return wheel and the bulkhead trolley. Both lines must be pressurized to reach the Boiler Basilisk.
+
+Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, then strike while it is stuck. Carry the pressure bladder back through the dungeon to Brakka's workshop and forge the Steam Pommel with two scrap bronze. The permanent fitting clears the tram depot. You can return from the freight siding before boarding the tram.
+
+**Optional discoveries in Chapter 1.** The borrowed tool opens the Salvage Gantry chest, which holds one heart shard. Bring the tool to Brakka's bench to tune the Walkman early, or receive the tuning when the Steam Pommel is forged. At the old stair, T restores and catches a support beam, opening the pump house. Return with the permanent Steam Pommel to restart its impeller and release the second heart shard. Collecting both adds one maximum heart for the rest of the run. The vendor also rewards a lost lunch tin from Stores with scrap and a refill. Solved puzzles and collected rewards persist when revisiting rooms during the run. M shows connections, visited rooms, and pressure-line status.
 
 **2. The Ironwood Road.** Find the valve wheel and drive belt, fix the tram, and fight off two bramble imps on the ride. In Splitrail Depot, ring the carriage bell during the Troll Twins' windup. Each opening gives Ray time to land up to two hits. Retrieve their bent toll-bar hook, craft the Bridgehook at Brakka's bench, and use it to cross Signal Gorge. Sir Gorrin lets Ray and Brakka take the reservoir plans into the capital.
 
@@ -49,7 +54,8 @@ Follow the gold markers for main interactions. When **E Inspect** appears, you c
 ## Project layout
 
 - `scenes/main.tscn` is the entry scene.
-- `scripts/game.gd` contains shared systems and Chapter 1.
+- `scripts/game.gd` contains shared systems, the prologue, workshop tutorial, and original boiler boss.
+- `scripts/cinder_adventure.gd` connects the expanded Cinder Ward and branching furnace dungeon to the campaign.
 - `scripts/campaign.gd` contains Chapter 2 and its transition.
 - `scripts/empty_wells.gd` contains Chapter 3 and its transition.
 - `scripts/ledger_vault.gd` contains Chapter 4 and its transition.
