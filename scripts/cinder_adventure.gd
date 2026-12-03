@@ -595,6 +595,9 @@ func controls_text() -> String:
 		return "WASD Move  E Use  Z Swing  X Dodge  C Guard  V Steam  T Tape  M Map"
 	return super.controls_text()
 
+func chapter_one_art() -> bool:
+	return ADVENTURE_BACKDROPS.has(room) or super.chapter_one_art()
+
 func draw_room_objects() -> void:
 	if cinder_active and room == "boss" and step == "return" and not clock_identified:
 		draw_story_clock(Vector2(308, 140), true)
@@ -612,7 +615,10 @@ func draw_room_objects() -> void:
 	for entry in FURNACE_DECOR.get(room, []):
 		draw_furnace_prop(entry[0], entry[1])
 	for link in links_here():
-		draw_door(link[0])
+		if link[1] == "tram" and not depot_clear:
+			draw_chapter_prop(Art.SHUTTER, link[0] - Vector2(0, 7), Vector2(45, 45))
+		else:
+			draw_door(link[0])
 		label_at(link[0] + Vector2(-16, 13), link[3], 7, CREAM)
 	match room:
 		"cinder_square":
@@ -620,33 +626,40 @@ func draw_room_objects() -> void:
 		"f_hall":
 			for index in range(2):
 				var on := cooling_valve if index == 0 else dispatch_valve
-				box(Rect2(158 + index * 40, 119, 22, 8), MINT if on else Color("#a15c59"))
+				draw_chapter_prop(Art.GAUGE_ON if on else Art.GAUGE_OFF, Vector2(169 + index * 40, 122), Vector2(40, 40))
 			label_at(Vector2(155, 115), "SUPPLY   RETURN", 7, GOLD)
 		"f_stores":
 			draw_chest(Vector2(294, 105), stores_key)
+			draw_chapter_prop(Art.PIPES, Vector2(350, 65), Vector2(40, 40))
 		"f_cooling":
-			draw_rect(Rect2(PLATE - Vector2(17, 11), Vector2(34, 22)), MINT, false)
+			draw_chapter_prop(Art.PLATE, PLATE, Vector2(52, 47), MINT if cooling_blocked else Color.WHITE)
 			draw_cart(PLATE if cooling_blocked else COOL_CART)
-			draw_wheel(Vector2(280, 104), cooling_valve)
+			draw_chapter_prop(Art.FAN, Vector2(298, 96), Vector2(42, 42), Color("#ad9ca8") if cooling_blocked else Color.WHITE)
+			draw_wheel(Vector2(280, 105), cooling_valve, 0.85)
 			if not cooling_blocked:
 				draw_barrier(245, 71, 127)
-				draw_arc(Vector2(278, 102), 17.0, time * 7, time * 7 + 4, 12, Color("#a4b9ba"), 2)
+				draw_arc(Vector2(298, 96), 11.0, time * 7, time * 7 + 4, 12, Color("#a4b9ba"), 2)
 		"f_pressure":
 			draw_chest(Vector2(311, 100), tool_loan)
-			box(Rect2(281, 161, 29, 9), MINT if service_hatch else Color("#a15c59"))
+			draw_chapter_prop(Art.HATCH, Vector2(296, 165), Vector2(49, 38),
+				MINT if service_hatch else Color.WHITE)
 		"f_dispatch":
 			draw_wheel(Vector2(158, 101), dispatch_valve)
 			draw_cart(DISPATCH_CART - Vector2(0, 35) if bulkhead_clear else DISPATCH_CART)
 			if not bulkhead_clear:
 				draw_barrier(257, 74, 183)
+				draw_chapter_prop(Art.SHUTTER, Vector2(257, 124), Vector2(36, 47))
 		"f_gantry":
 			draw_cart(GANTRY_CART - Vector2(0, 38) if gantry_clear else GANTRY_CART)
 			draw_chest(Vector2(299, 124), gantry_reward)
 		"pump_steps":
-			draw_crossing(153, 261, Vector2(205, 125), spring_repaired)
-			if not spring_repaired:
-				for at in [Vector2(172, 148), Vector2(220, 98)]:
-					draw_line(at, at + Vector2(18, 4), GOLD, 4)
+			if spring_repaired:
+				for at in [166, 192, 218, 244]:
+					draw_chapter_prop(Art.BRIDGE, Vector2(at, 125), Vector2(48, 45))
+			else:
+				draw_crossing(153, 261, Vector2(205, 125), false)
+				for at in [Vector2(172, 148), Vector2(223, 99)]:
+					draw_chapter_prop(Art.BRIDGE, at, Vector2(27, 17), Color("#a39496"))
 				draw_tape(Vector2(180, 117))
 			if hub_past:
 				box(Rect2(13, 64, 358, 130), Color("#a4cbb019"))
@@ -658,22 +671,22 @@ func draw_room_objects() -> void:
 	draw_marker(target())
 
 func draw_market() -> void:
-	draw_actor(GORRIN, Vector2(145, 111), false, Color("#c7b88a"))
-	label_at(Vector2(116, 91), "RATIONS", 8, GOLD)
-	box(Rect2(209, 86, 27, 19), INK)
-	label_at(Vector2(213, 99), "MAP", 8, GOLD)
+	var speaking: bool = not dialogue.is_empty() and dialogue.front()[0] == "RATION VENDOR"
+	var portrait_frame := 5 if speaking else 4
+	draw_chapter_prop(Art.RATIONS, Vector2(126, 79), Vector2(38, 34))
+	draw_chapter_person(portrait_frame, Vector2(127, 77))
+	label_at(Vector2(116, 61), "RATIONS", 8, GOLD)
+	draw_chapter_prop(Art.MAP, Vector2(222, 100))
+	if canteen_loot and lunch_returned:
+		draw_chapter_prop(Art.LUNCH_TIN, Vector2(118, 100), Vector2(35, 35))
 	if not depot_clear:
 		draw_cart(Vector2(285, 170))
 		draw_barrier(306, 149, 188)
 	if not merchant_met:
 		draw_marker(Vector2(145, 111))
 
-func draw_wheel(at: Vector2, is_on: bool) -> void:
-	var color := MINT if is_on else GOLD
-	draw_arc(at, 9, 0, TAU, 14, color, 2)
-	var angle := time * 2.0 if is_on else 0.0
-	var spoke := Vector2.from_angle(angle) * 7.0
-	draw_line(at - spoke, at + spoke, color, 2)
+func draw_wheel(at: Vector2, is_on: bool, scale_factor: float = 1.0) -> void:
+	draw_chapter_prop(Art.VALVE, at, Vector2(48, 48) * scale_factor, MINT if is_on else Color.WHITE)
 
 func draw_furnace_prop(texture: Texture2D, foot: Vector2, tint: Color = Color.WHITE) -> void:
 	var size := texture.get_size()

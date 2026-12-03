@@ -65,4 +65,5 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scripts/opening_intro.gd` draws the skippable three-shot opening at the native game resolution.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
+- `art/chapter1/` documents the custom props, portraits, and retextured environments; the CC0 common props remain separately credited.
 - `art/` contains the pixel-art backgrounds and sprites.

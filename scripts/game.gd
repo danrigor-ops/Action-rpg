@@ -6,6 +6,18 @@ const HERO_IDLE = preload("res://art/cast/ray_idle.png")
 const HERO_WALK = preload("res://art/cast/ray_walk.png")
 const HERO_COMBAT = preload("res://art/cast/ray_combat.png")
 const HERO_CELL := Vector2(40, 32)
+const CHAPTER_ONE_PROPS = preload("res://art/chapter1/props.png")
+const CHAPTER_ONE_PEOPLE = preload("res://art/chapter1/people.png")
+enum Art {
+	TAPE, CLOCK, FRAGMENT, IRON, CART, VALVE, FAN, HATCH,
+	RECORDER, PLATE, KEY, PRESSURE_TOOL, HINGE, SCRAP, BLADDER, LUNCH_TIN,
+	DOOR, SHUTTER, GAUGE_ON, GAUGE_OFF, PIPES, FURNACE, BRIDGE, POST,
+	HEART, EMPTY_HEART, SHARD, CORNER, POINTER, RATIONS, MAP, DECK
+}
+const CHAPTER_ONE_PORTRAITS := {
+	"RAY": 0, "UNCLE": 1, "UNCLE, ON TAPE": 1, "BRAKKA": 2, "BRAKKA, ON TAPE": 2,
+	"RATION VENDOR": 3, "DAMA": 6, "DAMA, ON TAPE": 6, "BOILER BASILISK": 7,
+}
 const LOCAL_CAST = preload("res://art/cast/brakka_uncle.png")
 const LOCAL_CELL := Vector2(32, 28)
 const KETTLE_CAST = preload("res://art/cast/kettle_mimic.png")
@@ -652,39 +664,45 @@ func center_at(y: float, value: String, size: int, color: Color = CREAM) -> void
 	var width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 	label_at(Vector2((384.0 - width) * 0.5, y), value, size, color)
 
+func chapter_one_art() -> bool:
+	return BACKGROUNDS.has(room)
+
+func chapter_one_portrait(speaker: String) -> int:
+	return int(CHAPTER_ONE_PORTRAITS.get(speaker, -1)) if chapter_one_art() else -1
+
+func draw_chapter_prop(id: int, at: Vector2, size: Vector2 = Vector2(48, 48), tint: Color = Color.WHITE) -> void:
+	var cell := Rect2(Vector2(float(id % 4), floorf(float(id) / 4.0)) * 48, Vector2(48, 48))
+	draw_texture_rect_region(CHAPTER_ONE_PROPS, Rect2((at - size * 0.5).round(), size), cell, tint)
+
+func draw_chapter_person(id: int, corner: Vector2) -> void:
+	var piece := Vector2(float(id % 4), floorf(float(id) / 4.0)) * 36
+	draw_texture_rect_region(CHAPTER_ONE_PEOPLE, Rect2(corner.round(), Vector2(36, 36)), Rect2(piece, Vector2(36, 36)))
+
+func draw_chapter_loot(id: int, point: Vector2) -> void:
+	var center := (point + Vector2(0, -2 + sin(time * 6.0) * 2.0)).round()
+	draw_chapter_prop(id, center, Vector2(45, 45))
+	var glint := center + Vector2(7, -3)
+	box(Rect2(glint.round(), Vector2(1, 2)), Color(GOLD, 0.55 + 0.38 * sin(time * 5.0)))
+
 func draw_tape(point: Vector2, scale_factor: float = 1.0) -> void:
-	box(Rect2(point - Vector2(8, 4) * scale_factor, Vector2(16, 8) * scale_factor), INK)
-	box(Rect2(point - Vector2(7, 3) * scale_factor, Vector2(14, 5) * scale_factor), GOLD)
-	box(Rect2(point - Vector2(5, 1) * scale_factor, Vector2(10, 2) * scale_factor), Color("#ac594e"))
-	for side in [-3, 3]:
-		box(Rect2(point + Vector2(side - 1, -1) * scale_factor, Vector2(2, 2) * scale_factor), INK)
+	draw_chapter_prop(Art.TAPE, point, Vector2(48, 48) * scale_factor)
 
 func draw_story_clock(at: Vector2, fragment: bool = false, scale_factor: float = 1.0) -> void:
-	if fragment:
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-7, -6) * scale_factor, at + Vector2(8, -4) * scale_factor, at + Vector2(5, 7) * scale_factor, at + Vector2(-6, 5) * scale_factor]), CREAM)
-	else:
-		draw_circle(at, 11.0 * scale_factor, INK)
-		draw_circle(at, 9.0 * scale_factor, CREAM)
-		draw_line(at, at + Vector2(1, -5) * scale_factor, INK, scale_factor)
-		draw_line(at, at + Vector2(4, -1) * scale_factor, INK, scale_factor)
-	var seven := at if fragment else at + Vector2(-4, 4) * scale_factor
-	draw_line(seven + Vector2(-3, -2) * scale_factor, seven + Vector2(2, -2) * scale_factor, Color("#a73e3c"), scale_factor)
-	draw_line(seven + Vector2(2, -2) * scale_factor, seven + Vector2(-1, 3) * scale_factor, Color("#a73e3c"), scale_factor)
+	draw_chapter_prop(Art.FRAGMENT if fragment else Art.CLOCK, at, Vector2(48, 48) * scale_factor)
 
 func draw_room_objects() -> void:
 	var marker := target()
 	match room:
 		"shop":
-			draw_tape(Vector2(78, 82))
+			draw_chapter_prop(Art.DECK, Vector2(78, 82))
 			draw_story_clock(Vector2(176, 82))
 			draw_tape(Vector2(312, 82))
 		"lift":
 			if step == "iron":
-				draw_line(Vector2(173, 143), Vector2(185, 134), INK, 4)
-				draw_line(Vector2(173, 142), Vector2(185, 133), GOLD, 2)
+				draw_chapter_loot(Art.IRON, Vector2(180, 140))
 		"workshop":
-			if step == "service_recording":
-				draw_tape(SERVICE_RECORDER - Vector2(0, 4))
+			if step in ["service_recording", "brakka_armed"]:
+				draw_chapter_prop(Art.RECORDER, SERVICE_RECORDER - Vector2(0, 7))
 			if step in ["leave_shop", "ward"]:
 				draw_door(marker)
 		"works":
@@ -695,13 +713,10 @@ func draw_room_objects() -> void:
 				draw_door(marker)
 			for index in range(scrap_taken.size()):
 				if not scrap_taken[index]:
-					draw_pickup(scrap_position(index), GOLD)
+					draw_chapter_loot(Art.SCRAP, scrap_position(index))
 		"boss":
-			if valve_open:
-				box(Rect2(331, 107, 29, 19), Color("#813b3e"))
-				box(Rect2(334, 121, 22, 4), Color("#db754f"))
-			else:
-				draw_pickup(VALVE, GOLD)
+			draw_chapter_prop(Art.VALVE, VALVE, Vector2(40, 40), MINT if valve_open else Color.WHITE)
+			draw_chapter_prop(Art.FURNACE if valve_open else Art.SHUTTER, Vector2(345, 113))
 			if step == "return" and marker == Vector2(31, 161):
 				draw_door(marker)
 		"ward":
@@ -709,19 +724,18 @@ func draw_room_objects() -> void:
 			if step == "shortcut":
 				draw_barrier(308, 76, 178)
 	if step == "hinge":
-		draw_pickup(mimic_drop, GOLD)
+		draw_chapter_loot(Art.HINGE, mimic_drop)
 	if room == "boss" and step in ["bladder", "return"]:
 		draw_cast_frame(BASILISK_CAST, BASILISK_CELL, frame_cell(5), boss, boss_direction.x < 0, Color("#aaa29a"), 38.0)
 	if step == "bladder":
-		draw_pickup(boss - Vector2(0, 15), MINT)
+		draw_chapter_loot(Art.BLADDER, boss - Vector2(0, 15))
 	draw_marker(marker)
 
 func draw_marker(marker: Vector2) -> void:
 	if marker != Vector2.INF and dialogue.is_empty():
 		var bob := sin(time * 5.0) * 2.0
 		var tip := (marker + Vector2(0, -18 + bob)).round()
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -6), tip + Vector2(5, -6)]), INK)
-		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -2), tip + Vector2(-3, -6), tip + Vector2(3, -6)]), GOLD)
+		draw_chapter_prop(Art.POINTER, tip - Vector2(0, 3))
 		if ray.distance_to(marker) <= 22.0:
 			box(Rect2(marker + Vector2(-7, -39), Vector2(15, 12)), INK)
 			label_at(marker + Vector2(-3, -30), "E", 9, GOLD)
@@ -730,14 +744,23 @@ func draw_barrier(x: float, y1: float, y2: float) -> void:
 	draw_line(Vector2(x, y1), Vector2(x, y2), Color("#352932"), 5)
 	for y in range(int(y1), int(y2), 10):
 		draw_line(Vector2(x - 2, y + 3), Vector2(x + 2, y), Color("#a47858"), 2)
+	if chapter_one_art():
+		for y in [y1 + 4.0, (y1 + y2) * 0.5, y2 - 4.0]:
+			draw_chapter_prop(Art.POST, Vector2(x, y))
 
 func draw_door(point: Vector2) -> void:
+	if chapter_one_art():
+		draw_chapter_prop(Art.DOOR, point - Vector2(0, 7), Vector2(45, 45))
+		return
 	box(Rect2(point - Vector2(9, 15), Vector2(18, 20)), INK)
 	box(Rect2(point - Vector2(7, 13), Vector2(14, 17)), Color("#506c64"))
 	box(Rect2(point - Vector2(5, 11), Vector2(10, 15)), Color("#293939"))
 	box(Rect2(point + Vector2(4, -5), Vector2(2, 2)), GOLD)
 
 func draw_cart(point: Vector2) -> void:
+	if chapter_one_art():
+		draw_chapter_prop(Art.CART, point - Vector2(0, 1), Vector2(57, 44))
+		return
 	var anchor := point.round()
 	box(Rect2(anchor - Vector2(16, 10), Vector2(32, 19)), INK)
 	box(Rect2(anchor - Vector2(14, 8), Vector2(28, 13)), Color("#995744"))
@@ -934,6 +957,16 @@ func draw_slash_effect() -> void:
 		var size := 2.0 if i % 2 == 0 and progress < 0.45 else 1.0
 		box(Rect2(point, Vector2(size, size)), Color(tint if i % 2 == 0 or blocked else GOLD, spark_fade))
 
+func chapter_reward_icon(message: String) -> int:
+	if chapter_one_art():
+		if message.begins_with("Heart shard") or message.begins_with("Heart completed"):
+			return Art.SHARD
+		if message.begins_with("Tool-cage key"):
+			return Art.KEY
+		if message.begins_with("Cage keeper defeated"):
+			return Art.PRESSURE_TOOL
+	return -1
+
 func draw_hud() -> void:
 	box(Rect2(0, 0, 384, 29), INK)
 	box(Rect2(0, 28, 384, 1), Color("#755146"))
@@ -941,21 +974,22 @@ func draw_hud() -> void:
 	label_at(Vector2(11, 24), objective_text(), 8)
 	for index in range(health_capacity()):
 		var x := float(323 + index * 10)
-		var color := Color("#ee7b73") if index < health else Color("#56404c")
-		box(Rect2(x, 8, 3, 4), color)
-		box(Rect2(x + 4, 8, 3, 4), color)
-		box(Rect2(x + 1, 10, 5, 3), color)
-		box(Rect2(x + 2, 13, 3, 1), color)
-		box(Rect2(x + 3, 14, 1, 1), color)
+		draw_chapter_prop(Art.HEART if index < health else Art.EMPTY_HEART, Vector2(x + 4, 11))
 	if step == "craft":
 		label_at(Vector2(263, 24), "2 Scrap + Pressure bladder", 8, MINT)
 	if step == "boss":
 		box(Rect2(324, 19, 45, 5), Color("#563747"))
 		box(Rect2(325, 20, 14 * boss_health, 3), GOLD)
 	if details_time > 0:
-		var width := font.get_string_size(details, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 16.0
-		box(Rect2((384.0 - width) * 0.5, 179, width, 14), INK)
-		center_at(189, details, 9, MINT)
+		var icon := chapter_reward_icon(details)
+		var width := font.get_string_size(details, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + (34.0 if icon >= 0 else 16.0)
+		var left := (384.0 - width) * 0.5
+		box(Rect2(left, 178, width, 15), INK)
+		if icon >= 0:
+			draw_chapter_prop(icon, Vector2(left + 10, 185), Vector2(37, 37))
+			label_at(Vector2(left + 21, 189), details, 9, MINT)
+		else:
+			center_at(189, details, 9, MINT)
 	box(Rect2(0, 199, 384, 17), INK)
 	label_at(Vector2(11, 210), controls_text(), 8)
 	var gear := gear_text()
@@ -1027,10 +1061,14 @@ func draw_dialogue() -> void:
 	box(Rect2(10, 146, 364, 48), INK)
 	draw_rect(Rect2(11, 147, 362, 46), Color("#b77759"), false, 1.0)
 	box(Rect2(17, 153, 34, 34), Color("#423447"))
+	draw_chapter_prop(Art.CORNER, Vector2(16, 151), Vector2(35, 35))
 	var page: Array = dialogue.front()
 	var speaker: String = page[0]
+	var custom_portrait := chapter_one_portrait(speaker)
 	var portrait: Texture2D = STORY_PORTRAITS.get(speaker)
-	if portrait:
+	if custom_portrait >= 0:
+		draw_chapter_person(custom_portrait, Vector2(16, 152))
+	elif portrait:
 		var size := portrait.get_size()
 		size *= minf(28.0 / size.x, 29.0 / size.y)
 		draw_texture_rect(portrait, Rect2((Vector2(34, 170) - size * 0.5).round(), size.round()), false)
