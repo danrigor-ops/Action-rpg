@@ -67,6 +67,24 @@ const DISPATCH_CART := Vector2(234, 125)
 const GUARD_START := Vector2(230, 123)
 const GUARD_BOUNDS := Rect2(132, 86, 181, 75)
 
+const PROP_CHEST_CLOSED = preload("res://art/props/spritecook/chest_closed.png")
+const PROP_CHEST_OPEN = preload("res://art/props/spritecook/chest_open.png")
+const PROP_CRATE = preload("res://art/props/spritecook/crate_intact.png")
+const PROP_BARREL = preload("res://art/props/spritecook/barrel.png")
+const PROP_TORCH = preload("res://art/props/spritecook/torch_stand.png")
+
+# Feet sit north of the walkable area; these are scenery, not obstacles.
+const FURNACE_DECOR := {
+	"f_hall": [[PROP_TORCH, Vector2(120, 67)], [PROP_TORCH, Vector2(264, 67)]],
+	"f_stores": [[PROP_CRATE, Vector2(82, 67)], [PROP_CRATE, Vector2(98, 67)],
+		[PROP_BARREL, Vector2(128, 67)], [PROP_TORCH, Vector2(265, 67)]],
+	"f_cooling": [[PROP_BARREL, Vector2(94, 67)], [PROP_TORCH, Vector2(215, 67)]],
+	"f_pressure": [[PROP_TORCH, Vector2(253, 67)], [PROP_CRATE, Vector2(316, 67)]],
+	"f_gantry": [[PROP_CRATE, Vector2(94, 67)], [PROP_BARREL, Vector2(111, 67)],
+		[PROP_TORCH, Vector2(206, 67)]],
+	"f_dispatch": [[PROP_TORCH, Vector2(107, 67)], [PROP_TORCH, Vector2(222, 67)]],
+}
+
 const ADVENTURE_BACKDROPS := {
 	"cinder_square": preload("res://art/cinder_square.png"),
 	"pump_steps": preload("res://art/pump_steps.png"),
@@ -589,6 +607,8 @@ func draw_room_objects() -> void:
 		if step == "return":
 			draw_door(Vector2(31, 161))
 		return
+	for entry in FURNACE_DECOR.get(room, []):
+		draw_furnace_prop(entry[0], entry[1])
 	for link in links_here():
 		draw_door(link[0])
 		label_at(link[0] + Vector2(-16, 13), link[3], 7, CREAM)
@@ -653,13 +673,16 @@ func draw_wheel(at: Vector2, is_on: bool) -> void:
 	var spoke := Vector2.from_angle(angle) * 7.0
 	draw_line(at - spoke, at + spoke, color, 2)
 
+func draw_furnace_prop(texture: Texture2D, foot: Vector2, tint: Color = Color.WHITE) -> void:
+	var size := texture.get_size()
+	draw_texture(texture, (foot - Vector2(size.x * 0.5, size.y - 1)).round(), tint)
+
+func chest_texture(opened: bool) -> Texture2D:
+	return PROP_CHEST_OPEN if opened else PROP_CHEST_CLOSED
+
 func draw_chest(at: Vector2, opened: bool) -> void:
-	box(Rect2(at - Vector2(10, 10), Vector2(20, 14)), INK)
-	box(Rect2(at - Vector2(8, 8), Vector2(16, 10)), Color("#8d574b"))
-	box(Rect2(at - Vector2(8, 8), Vector2(16, 2)), MINT if opened else GOLD)
-	box(Rect2(at + Vector2(-1, -5), Vector2(3, 3)), GOLD)
-	if opened:
-		box(Rect2(at - Vector2(7, 6), Vector2(14, 5)), INK)
+	draw_furnace_prop(chest_texture(opened), at + Vector2(0, 3),
+		Color("#958a8d") if opened else Color.WHITE)
 
 func draw_cast() -> void:
 	if not cinder_active or room in ["boss", "workshop"]:
