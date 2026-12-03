@@ -194,11 +194,14 @@ func strike() -> void:
 	if not chapter_two or not was_ready or attack_time == 0:
 		return
 	if step in ["tram_parts", "ride_tram"] and imp_hp > 0 and imp_state != "boarding" and aimed_at(imp, 29.0, -0.10):
+		show_slash_contact(imp)
 		hit_imp(1)
 	elif step == "toll_fight" and aimed_at(twins, 35.0, -0.12):
 		if twins_state != "open" or twins_hits >= 2:
+			show_slash_contact(twins, true)
 			announce("Buckle covered. Watch for the bell.", "guard")
 			return
+		show_slash_contact(twins)
 		twins_hp -= 1
 		twins_hits += 1
 		tone.play("hit")

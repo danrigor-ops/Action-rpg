@@ -1,6 +1,7 @@
 extends Node2D
 
 signal chapter_selected(chapter: int)
+signal new_game_selected
 
 const BACKDROP = preload("res://art/title_scene.png")
 const LOGO = preload("res://art/title_logo_generated.png")
@@ -71,7 +72,7 @@ func activate_selection() -> void:
 	if selecting_chapter:
 		chapter_selected.emit(chapter_choice + 1)
 	elif choice == 0:
-		chapter_selected.emit(1)
+		new_game_selected.emit()
 	else:
 		selecting_chapter = true
 

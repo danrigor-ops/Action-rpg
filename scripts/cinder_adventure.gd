@@ -502,6 +502,7 @@ func strike() -> void:
 	super.strike()
 	if cinder_active and room == "f_pressure" and not cage_cleared and ready and attack_time > 0.0 and aimed_at(cage_guard, 31.0, -0.1):
 		if cage_state == "open":
+			show_slash_contact(cage_guard)
 			cage_hp -= 1
 			tone.play("hit")
 			if cage_hp == 0:
@@ -511,6 +512,7 @@ func strike() -> void:
 				cage_state = "sleep"
 				cage_timer = 0.75
 		else:
+			show_slash_contact(cage_guard, true)
 			announce("Armoured lid. Wait for the lunge, or parry.", "guard")
 
 func guard() -> void:

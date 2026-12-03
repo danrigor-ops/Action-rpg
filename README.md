@@ -6,7 +6,7 @@ A six-chapter playable Godot action RPG prototype with an expanded first region.
 
 Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested in Godot 4.7.2 using the Compatibility renderer. The project needs no add-ons or external assets.
 
-- Choose **Start Game** to begin in Melaka. Use the arrow keys and **Enter**, or click a menu option.
+- Choose **Start Game** for the animated Melaka opening, then play Ray’s first evening at the shop. Press **Esc** or **Enter**, or click **Skip**, to go straight to gameplay.
 - Choose **Chapter Select** to jump to a chapter. Press **Esc** to return. Number keys **1–6** are also direct shortcuts.
 - Press **2** to go straight to **The Ironwood Road**, with the Steam Pommel equipped.
 - Press **3** to go straight to **The City of Empty Wells**, with the Steam Pommel and Bridgehook equipped.
@@ -16,7 +16,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | --- | --- |
 | WASD or arrows | Move and aim |
 | E or Enter | Interact or advance dialogue |
-| Z | Swing |
+| Z | Swing. A short gold trail shows the direction; warm sparks mean a hit, cool sparks mean a block where applicable. |
 | X | Dodge |
 | C | Guard. Time it with a creature's tell for a perfect guard. After crafting the Ink Guard, use it to reveal hidden marks. |
 | V | Fire steam after acquiring a pressure tool or the Steam Pommel |
@@ -62,6 +62,7 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scripts/flint_keep.gd` contains Chapter 5 and its transition.
 - `scripts/side_b.gd` contains Chapter 6, the ending, and the postgame annex.
 - `scripts/title_menu.gd` draws the title screen and handles menu navigation.
+- `scripts/opening_intro.gd` draws the skippable three-shot opening at the native game resolution.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
 - `art/` contains the pixel-art backgrounds and sprites.

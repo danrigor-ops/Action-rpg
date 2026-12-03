@@ -190,13 +190,16 @@ func strike() -> void:
 	if not ready or attack_time <= 0.0:
 		return
 	if room == "memory_cistern" and ink_guard and imp_hp > 0 and aimed_at(imp, 30.0, -0.1):
+		show_slash_contact(imp)
 		hit_imp(1)
 		return
 	if step != "kraken_fight" or not aimed_at(active_well(), 34.0, -0.25):
 		return
 	if kraken_state != "open":
+		show_slash_contact(active_well(), true)
 		announce("Watch for the arm to land first", "interact")
 		return
+	show_slash_contact(active_well())
 	kraken_hp -= 1
 	tone.play("hit")
 	if kraken_hp == 0:

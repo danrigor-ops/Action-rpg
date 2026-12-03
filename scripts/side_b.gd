@@ -1,6 +1,7 @@
 extends "res://scripts/flint_keep.gd"
 
 const TitleMenu = preload("res://scripts/title_menu.gd")
+const OpeningIntro = preload("res://scripts/opening_intro.gd")
 const TITLE_SHORTCUTS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 
 const TOWER_ART := {
@@ -36,15 +37,20 @@ var ratchet := false
 var annex_bridge := false
 var charge_time := 0.0
 
+var opening_intro: OpeningIntro
 @onready var title_menu: TitleMenu = $TitleMenu
 
 func _ready() -> void:
 	super._ready()
 	title_menu.chapter_selected.connect(start_selected_chapter)
+	title_menu.new_game_selected.connect(play_opening_intro)
 	bind_key("walkman", KEY_T)
 	bind_key("open_annex", KEY_R)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(opening_intro):
+		opening_intro.handle_input(event)
+		return
 	if title_screen:
 		if event is InputEventKey and event.pressed and not event.is_echo():
 			var index := TITLE_SHORTCUTS.find(event.physical_keycode)
@@ -61,6 +67,19 @@ func _input(event: InputEvent) -> void:
 			open_ratchet_annex()
 			return
 	super._input(event)
+
+func play_opening_intro() -> void:
+	title_menu.hide()
+	title_menu.set_process(false)
+	opening_intro = OpeningIntro.new()
+	opening_intro.finished.connect(finish_opening_intro, CONNECT_ONE_SHOT)
+	add_child(opening_intro)
+
+func finish_opening_intro() -> void:
+	opening_intro.hide()
+	opening_intro.queue_free()
+	opening_intro = null
+	start_selected_chapter(1)
 
 func start_selected_chapter(chapter: int) -> void:
 	title_menu.hide()
@@ -214,8 +233,10 @@ func strike() -> void:
 	if moth_state != "open" or not aimed_at(moth_perch(), 45.0 if sprung else 35.0, -0.18):
 		return
 	if past != moth_in_past():
+		show_slash_contact(moth_perch(), true)
 		announce("Play the other era with T", "interact")
 		return
+	show_slash_contact(moth_perch())
 	moth_hp -= 1
 	tone.play("hit")
 	if moth_hp == 0:

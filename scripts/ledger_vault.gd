@@ -194,8 +194,10 @@ func strike() -> void:
 	if not ready or attack_time <= 0.0 or step != "wyrm_fight" or not aimed_at(WYRM_SEAT, 36.0, -0.18):
 		return
 	if wyrm_state != "open":
+		show_slash_contact(WYRM_SEAT, true)
 		announce("Wait for the stamp to jam", "interact")
 		return
+	show_slash_contact(WYRM_SEAT)
 	wyrm_hp -= 1
 	tone.play("hit")
 	if wyrm_hp == 0:

@@ -53,6 +53,44 @@ func exercise_atlas(asset: Texture2D, cell: Vector2i, grid: Vector2i) -> void:
 				"%s nonempty padded cell %d,%d" % [asset.resource_path, col, row])
 			expect(used.end.y == cell.y, asset.resource_path + " feet anchor")
 
+func exercise_slash() -> void:
+	var old_step: String = game.step
+	game.step = "brakka_armed"
+	var dirs := [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2(1, -1).normalized()]
+	for i in dirs.size():
+		game.attack_time = 0.0
+		game.facing = dirs[i]
+		tap(KEY_Z)
+		expect(game.slash_progress() == 0.0 and game.slash_contact == 0, "dry slash starts immediately")
+		var locked: int = game.ray_direction_index()
+		if i < 4:
+			expect(locked == i, "swing sprite faces the correct cardinal direction")
+		step_frames(10)
+		game.facing = -dirs[i]
+		expect(game.slash_progress() > 0.7 and game.ray_direction_index() == locked,
+			"follow-through direction stays locked when Ray turns")
+		step_frames(3)
+		expect(game.slash_progress() < 0.0 and game.attack_time > 0.0, "trail fades before attack recovery")
+		expect(game.swing_facing == dirs[i], "effect retains original strike vector")
+	var limit := 0
+	for angle_index in range(32):
+		var dir := Vector2.from_angle(TAU * angle_index / 32.0)
+		for i in range(12):
+			var progress := float(i) / 12.0
+			for offset in [Vector2.ZERO, Vector2(121, 97)]:
+				var angle: float = dir.angle()
+				var sign_x := -1.0 if dir.x < -0.01 else 1.0
+				var tip := angle + lerpf(-0.18, 1.0, minf(progress * 1.55, 1.0)) * sign_x
+				var tail := tip - lerpf(1.14, 1.78, minf(progress * 2.0, 1.0)) * sign_x
+				var radius := lerpf(22.0, 28.0, minf(progress * 2.5, 1.0))
+				for layer in [[0.0, 0.0, 6.0], [0.13, 0.5, 3.5], [0.56, 1.5, 2.0]]:
+					var shape: PackedVector2Array = game.slash_band(offset, lerpf(tail, tip, layer[0]), tip, radius + layer[1], layer[2])
+					if Geometry2D.triangulate_polygon(shape).is_empty():
+						limit += 1
+	expect(limit == 0, "every slash band can render as a polygon (%d failed)" % limit)
+	game.attack_time = 0.0
+	game.step = old_step
+
 func run() -> void:
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -66,6 +104,7 @@ func run() -> void:
 	exercise_atlas(game.BASILISK_CAST, Vector2i(88, 54), Vector2i(3, 2))
 
 	tap(KEY_ENTER)
+	tap(KEY_ESCAPE)
 	expect(game.room == "shop" and not game.title_screen, "Start Game still opens Melaka")
 	dialogue()
 	interact(Vector2(78, 109))
@@ -98,6 +137,7 @@ func run() -> void:
 		step_frames(1)
 		expect(game.ray_sprite_pose() == Vector3i(0, i, 0), "idle " + directions[i])
 
+	exercise_slash()
 	game.ray = Vector2(165, 137)
 	game.facing = Vector2.RIGHT
 	game.mimic = Vector2(189, 137)
@@ -105,6 +145,10 @@ func run() -> void:
 	var hp: int = game.mimic_health
 	tap(KEY_Z)
 	expect(game.mimic_health == hp - 1, "swing still applies its original immediate hit")
+	expect(game.slash_contact == 1 and game.slash_contact_at == game.mimic - Vector2(0, 6), "sparks land on the mimic")
+	game.queue_redraw()
+	await process_frame
+	await process_frame
 	expect(game.ray_sprite_pose() == Vector3i(2, 0, 2), "strike sprite")
 	step_frames(10)
 	expect(game.ray_sprite_pose() == Vector3i(2, 1, 2), "follow-through sprite")
@@ -138,13 +182,27 @@ func run() -> void:
 	var boss_hp: int = game.boss_health
 	tap(KEY_Z)
 	expect(game.boss_health == boss_hp, "Basilisk still resists hits outside stun")
+	expect(game.slash_contact == 2, "armoured Basilisk gives block feedback")
 	game.attack_time = 0.0
 	game.boss_state = "stunned"
 	tap(KEY_Z)
-	expect(game.boss_health == boss_hp - 1, "Basilisk stunned hit uses original combat rules")
+	expect(game.boss_health == boss_hp - 1 and game.slash_contact == 1, "Basilisk stunned hit gives damage and true hit feedback")
 	game.attack_time = 0.0
 	game.forged = true
 	tap(KEY_V)
 	expect(game.steam_time > 0.0 and game.ray_sprite_pose() == Vector3i(2, 0, 2), "steam action and visual pose")
+	game.go_cinder("f_pressure", Vector2(180, 127))
+	game.steam_time = 0.0
+	game.facing = Vector2.RIGHT
+	game.cage_guard = Vector2(203, 127)
+	game.cage_state = "sleep"
+	tap(KEY_Z)
+	expect(game.cage_hp == 3 and game.slash_contact == 2, "closed cage keeper deflects a swing")
+	game.attack_time = 0.0
+	game.cage_state = "open"
+	tap(KEY_Z)
+	expect(game.cage_hp == 2 and game.slash_contact == 1, "open cage keeper takes the same damage and sparks")
+	game.queue_free()
+	await process_frame
 	print("Chapter 1 animation checks: %d, failures: %d" % [checks, failures])
 	quit(1 if failures else 0)

@@ -45,6 +45,9 @@ const FURNACE_MOUTH := Vector2(325, 117)
 const VALVE := Vector2(304, 166)
 const SAFE_AREA := Rect2(19, 69, 347, 118)
 const MAX_HEALTH := 5
+const SWING_DURATION := 0.31
+const SLASH_DURATION := 0.20
+const SLASH_REACH := 28.0
 const STORY_PORTRAITS := {
 	"RAY": RAY, "BRAKKA": BRAKKA, "BRAKKA, ON TAPE": BRAKKA,
 	"UNCLE": preload("res://art/uncle.png"),
@@ -117,6 +120,9 @@ var bladder := false
 var forged := false
 var scrap_taken: Array[bool] = [false, false]
 var attack_time := 0.0
+var swing_facing := Vector2.RIGHT
+var slash_contact := 0 # 0: air, 1: hit, 2: blocked
+var slash_contact_at := Vector2.ZERO
 var evade_time := 0.0
 var evade_recovery := 0.0
 var guard_time := 0.0
@@ -426,8 +432,11 @@ func arms_ready() -> bool:
 func strike() -> void:
 	if not arms_ready() or attack_time > 0 or evade_time > 0:
 		return
-	attack_time = 0.31
+	attack_time = SWING_DURATION
+	swing_facing = facing
+	slash_contact = 0
 	if step == "mimic" and aimed_at(mimic, 29.0, -0.10):
+		show_slash_contact(mimic)
 		mimic_health -= 1
 		if mimic_health <= 0:
 			finish_mimic()
@@ -436,12 +445,15 @@ func strike() -> void:
 			mimic_time = 0.38
 			announce("Clang!", "hit")
 	elif step == "boss" and boss_state == "stunned" and aimed_at(boss, 35.0, -0.15):
+		show_slash_contact(boss)
 		boss_health -= 1
 		tone.play("hit")
 		if boss_health == 0:
 			step = "bladder"
 			announce("Shift cancelled", "clear")
 	else:
+		if step == "boss" and aimed_at(boss, 35.0, -0.15):
+			show_slash_contact(boss, true)
 		tone.play("swing")
 
 func aimed_at(point: Vector2, reach: float, cone: float) -> bool:
@@ -806,9 +818,10 @@ func basilisk_sprite_pose(state: String) -> int:
 		_: return 0
 
 func ray_direction_index() -> int:
-	if absf(facing.y) >= absf(facing.x):
-		return 0 if facing.y >= 0.0 else 3
-	return 1 if facing.x < 0.0 else 2
+	var toward := swing_facing if attack_time > 0.0 and evade_time <= 0.0 and invulnerable <= 0.60 else facing
+	if absf(toward.y) >= absf(toward.x):
+		return 0 if toward.y >= 0.0 else 3
+	return 1 if toward.x < 0.0 else 2
 
 # x selects the sheet, y the frame within a direction, z the direction.
 # This reads the existing gameplay timers without changing their durations.
@@ -863,13 +876,63 @@ func draw_ray() -> void:
 		var atlas: Texture2D = [HERO_IDLE, HERO_WALK, HERO_COMBAT][pose.x]
 		var tint := Color("#ffd0bd") if invulnerable > 0.60 else Color.WHITE
 		draw_cast_frame(atlas, HERO_CELL, Vector2i(pose.y, pose.z), ray, false, tint)
-	if attack_time > 0.11:
-		var center := ray.round() - Vector2(0, 5)
-		var angle := facing.angle()
-		draw_arc(center, 17, angle - 0.86, angle + 0.86, 9, GOLD, 4.0)
-		draw_arc(center, 20, angle - 0.78, angle + 0.78, 10, CREAM, 1.0)
+	draw_slash_effect()
 	if guard_time > 0:
 		draw_arc(ray.round() - Vector2(0, 5), 12, facing.angle() - 1.0, facing.angle() + 1.0, 9, MINT, 3.0)
+
+func show_slash_contact(target: Vector2, blocked: bool = false) -> void:
+	slash_contact = 2 if blocked else 1
+	slash_contact_at = target - Vector2(0, 6)
+
+func slash_progress() -> float:
+	var elapsed := SWING_DURATION - attack_time
+	if attack_time <= 0.0 or elapsed >= SLASH_DURATION or evade_time > 0.0 or invulnerable > 0.60:
+		return -1.0
+	return clampf(elapsed / SLASH_DURATION, 0.0, 1.0)
+
+# Round each point to a game pixel. A widening tapered band makes the bright
+# leading edge distinct from the thinner amber trail as the blade travels.
+func slash_band(center: Vector2, start: float, end: float, radius: float, thickness: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(9):
+		var t := float(i) / 8.0
+		points.append((center + Vector2.from_angle(lerpf(start, end, t)) *
+			(radius + sin(t * PI) * thickness * 0.35)).round())
+	for i in range(8, -1, -1):
+		var t := float(i) / 8.0
+		points.append((center + Vector2.from_angle(lerpf(start, end, t)) *
+			(radius - lerpf(1.0, thickness, sin(t * PI)))).round())
+	return points
+
+func draw_slash_effect() -> void:
+	var progress := slash_progress()
+	if progress < 0.0:
+		return
+	var center := ray.round() - Vector2(0, 6)
+	var angle := swing_facing.angle()
+	# Mirror the sweep when the strike points left so the silhouette reads naturally.
+	var handedness := -1.0 if swing_facing.x < -0.01 else 1.0
+	var tip := angle + lerpf(-0.18, 1.0, minf(progress * 1.55, 1.0)) * handedness
+	var tail := tip - lerpf(1.14, 1.78, minf(progress * 2.0, 1.0)) * handedness
+	var fade := 1.0 - smoothstep(0.43, 1.0, progress)
+	var radius := lerpf(SLASH_REACH - 6.0, SLASH_REACH, minf(progress * 2.5, 1.0))
+	draw_colored_polygon(slash_band(center, tail, tip, radius, 6.0), Color("#9a583e", fade))
+	draw_colored_polygon(slash_band(center, lerpf(tail, tip, 0.13), tip, radius + 0.5, 3.5), Color(GOLD, fade))
+	draw_colored_polygon(slash_band(center, lerpf(tail, tip, 0.56), tip, radius + 1.5, 2.0), Color(CREAM, fade))
+	if slash_contact == 0 or progress > 0.83:
+		return
+	var blocked := slash_contact == 2
+	var tint := Color("#b4eaf2") if blocked else CREAM
+	var spark_fade := 1.0 - smoothstep(0.30, 0.83, progress)
+	var contact := slash_contact_at.round()
+	if progress < 0.28:
+		box(Rect2(contact - Vector2(1, 3), Vector2(2, 6)), Color(tint, spark_fade))
+		box(Rect2(contact - Vector2(3, 1), Vector2(6, 2)), Color(tint, spark_fade))
+	for i in range(5):
+		var normal := swing_facing.rotated(lerpf(-1.6, 1.6, float(i) / 4.0))
+		var point := contact + (normal * (4.0 + (9.0 + i % 2 * 5.0) * progress)).round()
+		var size := 2.0 if i % 2 == 0 and progress < 0.45 else 1.0
+		box(Rect2(point, Vector2(size, size)), Color(tint if i % 2 == 0 or blocked else GOLD, spark_fade))
 
 func draw_hud() -> void:
 	box(Rect2(0, 0, 384, 29), INK)

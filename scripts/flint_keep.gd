@@ -165,6 +165,7 @@ func strike() -> void:
 		step = "flint_window"
 		announce("Rampart bridge released", "clear")
 	elif step == "crumbs_fight" and crumbs_state == "landed" and aimed_at(TOAST_SPOT, 35.0, -0.15):
+		show_slash_contact(TOAST_SPOT)
 		crumbs_hp -= 1
 		tone.play("hit")
 		if crumbs_hp == 0:
