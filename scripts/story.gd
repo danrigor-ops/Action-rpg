@@ -3,29 +3,49 @@ extends RefCounted
 # Each beat is addressed by its gameplay trigger. Keep turns in speaking order.
 const SCENES := {
 	"closing_time": [
-		["UNCLE", "Last job, Ray. Check the cassette by the till and pull the grille down when you're done."],
-		["RAY", "The one with no label? You take all the glamorous jobs."],
-		["UNCLE", "If it still eats tape, let me know before you throw it out."],
-		["RAY", "I'll give it a listen. Go on, I'll lock up."],
+		["UNCLE", "Last repair, Ray. The customer says this one eats every tape she puts in."],
+		["RAY", "You said you'd close an hour ago."],
+		["UNCLE", "I was waiting to hear if you'd fixed it. Try our test deck."],
+	],
+	"shop_repair": [
+		["RAY", "Pinch roller was stuck. It's turning now. Let's hear it."],
+		["UNCLE, ON TAPE", "Ray, sweep under the counter."],
+		["RAY", "You recorded that on purpose."],
+		["UNCLE", "And it's the clearest it's ever sounded. Set the clock for me before I go, can?"],
+	],
+	"shop_clock": [
+		["RAY", "Your red seven's peeling again."],
+		["UNCLE", "Don't scrape it off. You painted that for me."],
+		["RAY", "I held the ladder. You painted it."],
+		["UNCLE", "Then we're both responsible. Oh, there's an unlabelled tape by the till. Give it a listen, then lock up."],
 	],
 	"first_recording": [
-		["VOICE ON TAPE", "If you can hear me, pull the red lever! The lift's about to drop!"],
-		["RAY", "What lift?"],
-		["BRAKKA", "The one you're standing in. Tyre iron, by your feet. Jam the gears!"],
+		["VOICE ON TAPE", "Mum? The pressure's climbing again. Are you there?"],
+		["RAY", "Hello? This isn't our test tape."],
+		["VOICE ON TAPE", "If you can hear me, pull the red lever. The lift's about to drop!"],
+		["BRAKKA", "Tyre iron, by your feet. Jam the gears!"],
 	],
 	"workshop_arrival": [
-		["BRAKKA", "I was trying to get Mum on the service line. What's your name?"],
-		["RAY", "Ray. I was closing a shop in Melaka. It's 1997. Where did I fall?"],
-		["BRAKKA", "Grimhollow. That lift hasn't run right since the crown fitted the engine."],
-		["RAY", "This cassette went blank when I landed. You think it can take me back?"],
-		["BRAKKA", "If our engine pulled you here, it'll have left a trace. Let's find it before the crown does."],
+		["RAY", "Is there a way back up? My uncle's expecting me to lock the shop."],
+		["BRAKKA", "That lift goes to the furnace, not a shop. Who are you?"],
+		["RAY", "Ray. Melaka. I put a cassette in and heard you asking for your mum."],
+		["BRAKKA", "You heard that? Come here. Something's wrong with my recorder."],
+	],
+	"brakka_recorder": [
+		["BRAKKA", "The service line went dead. I've been calling her since yesterday."],
+		["RAY", "That reel's turning but the tape isn't moving. Let me look."],
+	],
+	"service_recording": [
+		["RAY", "The roller's stuck. Uncle would tell me to stop pulling and turn it by hand."],
+		["DAMA, ON TAPE", "Brakka, write down the pressure before you touch the valve. I'll check your figures when I'm back."],
+		["BRAKKA", "...I wrote them down."],
+		["RAY", "When did she leave that?"],
+		["BRAKKA", "Before she stopped answering. Keep your tape with you, Ray. If it heard my call, it might hear hers."],
 	],
 	"meet_mimic": [
-		["BRAKKA", "I put a blade on your tyre iron. Try it on that kettle."],
+		["BRAKKA", "I put a blade on your tyre iron. You'll need it if we're going near the furnace."],
 		["RAY", "The kettle has teeth."],
-		["BRAKKA", "Z to swing, X to dodge. Press C when it flashes and you'll snap its lid shut. Save me the hinge."],
-		["RAY", "What do I call this thing?"],
-		["BRAKKA", "You can name it after we see what breaks."],
+		["BRAKKA", "It wasn't like that when Mum bought it. Mind the lid when it flashes."],
 	],
 	"enter_furnace": [
 		["BRAKKA", "Borrow a pressure tool. Bring me two pieces of scrap and whatever the foreman coughs up."],
@@ -34,9 +54,8 @@ const SCENES := {
 	],
 	"basilisk_intro": [
 		["BOILER BASILISK", "HSSS! NO UNAUTHORISED LUNCH BREAKS!"],
-		["RAY", "That's the foreman?"],
-		["BRAKKA", "Technically the badge is inside him. Open the furnace valve, bait his charge down the marked lane, then dodge aside."],
-		["RAY", "And hit him when he's stuck. All right, Spannerblade. First shift."],
+		["RAY", "Tell me that's the kettle's big brother."],
+		["BRAKKA", "That's the foreman. See the scorch marks? It charges straight down the old firing lane."],
 	],
 	"basilisk_return": [
 		["BRAKKA", "A pressure bladder. Put it on the bench before it sneezes."],
@@ -53,13 +72,19 @@ const SCENES := {
 	"basilisk_retry": [
 		["RAY", "Valve open. Stand on the stripe, then dodge sideways before he reaches me."],
 	],
+	"cinder_clock_reveal": [
+		["RAY", "That red seven."],
+		["BRAKKA", "What is it?"],
+		["RAY", "Uncle's clock. I set it before he left."],
+		["BRAKKA", "It's wedged under a crown freight tag. This boiler's getting things sent down from the engine."],
+		["RAY", "What else did it take?"],
+	],
 	"cinder_departure": [
-		["BRAKKA", "The crown sealed the city gates. They stopped sending water to this ward last week."],
-		["RAY", "Does the engine keep a log? I want to see where it found my shop."],
-		["BRAKKA", "My mum kept the logs. She hasn't come home since she took them to the palace."],
-		["RAY", "Then we find her. Which way?"],
-		["BRAKKA", "Ironwood. Freight tram. It needs two small repairs."],
-		["RAY", "You said that about the lift."],
+		["BRAKKA", "Mum took the engine logs to the palace when the ward stopped getting water. She said she'd be home that night."],
+		["RAY", "Then we follow the freight. If she kept the logs, she might know what happened to my shop."],
+		["BRAKKA", "And if the crown doesn't want us asking?"],
+		["RAY", "We start by finding your mum."],
+		["BRAKKA", "All right. Ironwood first. I'll show you the tram."],
 	],
 	"ironwood_arrival": [
 		["BRAKKA", "The drive belt's under the freight cart. Give it a shove with the Steam Pommel."],
@@ -296,9 +321,9 @@ const SCENES := {
 		["RAY", "The floor's dry under the counter. Same chipped tile, same pile of screws."],
 	],
 	"cinder_hub_intro": [
-		["BRAKKA", "This is Cinder Ward. Workshop behind us, furnace entrance up the east lane. The tram depot is boarded up until the pressure comes back."],
-		["RAY", "And the stairs by the pump house?"],
-		["BRAKKA", "Fell down last winter. You can still hear that pump trying to turn. Ask the ration vendor about the works, or read the route board. M opens the map."],
+		["BRAKKA", "Cinder Ward. When the furnace ran, you could hear it from every shop on this street."],
+		["RAY", "What's that line for?"],
+		["BRAKKA", "Water. There was a line yesterday, too. Come on. The furnace entrance is up the east lane."],
 	],
 	"cinder_locked_cage": [
 		["RAY", "Tool cage. The door's locked."],
@@ -357,9 +382,9 @@ const SCENES := {
 		["BRAKKA", "The old pipes still work. Mum would want to see this."],
 	],
 	"cinder_forge": [
-		["BRAKKA", "Steam Pommel fitted. It'll shift the depot barrier and that old pump. I tuned the Walkman while it was on the bench too."],
-		["RAY", "Then let's try the stair before we leave. I want to see what that pump was guarding."],
-		["BRAKKA", "Or we can go straight to the tram. The foreman's clock scrap still has your uncle's paint on it."],
+		["BRAKKA", "The Steam Pommel should clear the depot barrier. I tuned your Walkman to the same pulse as the pressure gauge."],
+		["RAY", "Keep the freight tag. If we find another one, we'll know what to look for."],
+		["BRAKKA", "We'll follow the rails. Check the old pump first if you want. The fitting should get it turning."],
 	],
 	"cinder_bench_hint": [
 		["BRAKKA", "Catch your breath. The bench can wait. We need the boiler's pressure bladder and two scraps for a permanent fitting."],

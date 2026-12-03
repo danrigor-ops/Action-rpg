@@ -22,6 +22,9 @@ const INK := Color("#211b2d")
 const CREAM := Color("#ffebc0")
 const GOLD := Color("#ffc878")
 const MINT := Color("#85d9c0")
+const SHOP_TEST_DECK := Vector2(78, 109)
+const SHOP_CLOCK := Vector2(176, 106)
+const SERVICE_RECORDER := Vector2(246, 122)
 const WORKBENCH := Vector2(108, 109)
 const BRAKKA_SPOT := Vector2(97, 108)
 const WORKSHOP_DOOR := Vector2(356, 134)
@@ -38,6 +41,7 @@ const STORY_PORTRAITS := {
 	"DAMA": preload("res://art/dama.png"), "VOICE IN THE CELL": preload("res://art/dama.png"),
 	"KING VARRUK": preload("res://art/varruk.png"),
 	"SIR GORRIN": preload("res://art/gorrin.png"),
+	"UNCLE, ON TAPE": preload("res://art/uncle.png"), "DAMA, ON TAPE": preload("res://art/dama.png"),
 	"BOILER BASILISK": BASILISK,
 	"TROLL ON THE LEFT": preload("res://art/twins.png"), "TROLL ON THE RIGHT": preload("res://art/twins.png"),
 	"WELL KRAKEN": preload("res://art/well_kraken.png"),
@@ -68,9 +72,12 @@ const STORY_INSPECTIONS := {
 	"return_shop": [Vector2(92, 163), "return_grille", ["end_tape"]],
 }
 const OBJECTIVES := {
+	"shop_repair": "Test the repair at the left-hand deck.",
+	"shop_clock": "Set the shop clock before Uncle leaves.",
+	"service_recording": "Check Brakka’s service recorder.",
 	"tape": "Test the unlabelled cassette.", "iron": "Grab the tyre iron.",
 	"lever": "Pull the red lever before the lift drops.",
-	"brakka": "Talk to Brakka by the workbench.", "mimic": "Defeat Brakka's kettle mimic.",
+	"brakka": "Talk to Brakka by the workbench.", "brakka_armed": "Return to Brakka’s bench.", "mimic": "Defeat Brakka's kettle mimic.",
 	"hinge": "Pick up the mimic's hinge.", "leave_shop": "Head to the Royal Furnace Works.",
 	"borrow": "Take the pressure tool from the service bench.",
 	"cart": "Use steam to push the jammed cart sideways.",
@@ -86,7 +93,7 @@ const OBJECTIVES := {
 var font: Font = ThemeDB.fallback_font
 var tone := Tone.new()
 var room := "shop"
-var step := "tape"
+var step := "shop_repair"
 var ray := Vector2(84, 148)
 var facing := Vector2.RIGHT
 var moving := false
@@ -306,10 +313,13 @@ func announce(message: String, cue: String) -> void:
 
 func target() -> Vector2:
 	match step:
+		"shop_repair": return SHOP_TEST_DECK
+		"shop_clock": return SHOP_CLOCK
+		"service_recording": return SERVICE_RECORDER
 		"tape": return Vector2(290, 107)
 		"iron": return Vector2(180, 139)
 		"lever": return Vector2(270, 102)
-		"brakka", "craft": return WORKBENCH
+		"brakka", "brakka_armed", "craft": return WORKBENCH
 		"leave_shop": return WORKSHOP_DOOR
 		"borrow": return Vector2(81, 102)
 		"enter_boss": return Vector2(355, 136)
@@ -335,6 +345,12 @@ func use() -> void:
 	if ray.distance_to(target()) > 22.0:
 		return
 	match step:
+		"shop_repair":
+			step = "shop_clock"
+			say_scene("shop_repair")
+		"shop_clock":
+			step = "tape"
+			say_scene("shop_clock")
 		"tape":
 			step = "iron"
 			enter("lift", Vector2(136, 144))
@@ -347,6 +363,12 @@ func use() -> void:
 			enter("workshop", Vector2(116, 145))
 			say_scene("workshop_arrival")
 		"brakka":
+			step = "service_recording"
+			say_scene("brakka_recorder")
+		"service_recording":
+			step = "brakka_armed"
+			say_scene("service_recording")
+		"brakka_armed":
 			step = "mimic"
 			say_scene("meet_mimic")
 		"leave_shop":
@@ -615,16 +637,32 @@ func draw_tape(point: Vector2, scale_factor: float = 1.0) -> void:
 	for side in [-3, 3]:
 		box(Rect2(point + Vector2(side - 1, -1) * scale_factor, Vector2(2, 2) * scale_factor), INK)
 
+func draw_story_clock(at: Vector2, fragment: bool = false, scale_factor: float = 1.0) -> void:
+	if fragment:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-7, -6) * scale_factor, at + Vector2(8, -4) * scale_factor, at + Vector2(5, 7) * scale_factor, at + Vector2(-6, 5) * scale_factor]), CREAM)
+	else:
+		draw_circle(at, 11.0 * scale_factor, INK)
+		draw_circle(at, 9.0 * scale_factor, CREAM)
+		draw_line(at, at + Vector2(1, -5) * scale_factor, INK, scale_factor)
+		draw_line(at, at + Vector2(4, -1) * scale_factor, INK, scale_factor)
+	var seven := at if fragment else at + Vector2(-4, 4) * scale_factor
+	draw_line(seven + Vector2(-3, -2) * scale_factor, seven + Vector2(2, -2) * scale_factor, Color("#a73e3c"), scale_factor)
+	draw_line(seven + Vector2(2, -2) * scale_factor, seven + Vector2(-1, 3) * scale_factor, Color("#a73e3c"), scale_factor)
+
 func draw_room_objects() -> void:
 	var marker := target()
 	match room:
 		"shop":
+			draw_tape(Vector2(78, 82))
+			draw_story_clock(Vector2(176, 82))
 			draw_tape(Vector2(312, 82))
 		"lift":
 			if step == "iron":
 				draw_line(Vector2(173, 143), Vector2(185, 134), INK, 4)
 				draw_line(Vector2(173, 142), Vector2(185, 133), GOLD, 2)
 		"workshop":
+			if step == "service_recording":
+				draw_tape(SERVICE_RECORDER - Vector2(0, 4))
 			if step in ["leave_shop", "ward"]:
 				draw_door(marker)
 		"works":
@@ -642,7 +680,7 @@ func draw_room_objects() -> void:
 				box(Rect2(334, 121, 22, 4), Color("#db754f"))
 			else:
 				draw_pickup(VALVE, GOLD)
-			if step == "return":
+			if step == "return" and marker == Vector2(31, 161):
 				draw_door(marker)
 		"ward":
 			draw_cart(ward_cart)
@@ -790,6 +828,10 @@ func objective_text() -> String:
 	return OBJECTIVES[step]
 
 func controls_text() -> String:
+	if step in ["shop_repair", "shop_clock", "tape", "iron", "lever", "brakka", "service_recording", "brakka_armed"]:
+		return "WASD Move    E Interact"
+	if step == "mimic":
+		return "WASD Move    Z Swing    X Dodge    C Guard on flash"
 	return "WASD Move    E Use    Z Swing    X Dodge    C Guard    V Steam"
 
 func gear_text() -> String:
@@ -800,7 +842,7 @@ func gear_text() -> String:
 func draw_story_actor() -> void:
 	match room:
 		"shop":
-			if step == "tape":
+			if step in ["shop_repair", "shop_clock"] or story_scene == "shop_clock" and not dialogue.is_empty():
 				draw_actor(STORY_PORTRAITS["UNCLE"], Vector2(257, 102), false)
 		"return_shop":
 			draw_actor(STORY_PORTRAITS["UNCLE"], Vector2(259, 111), false)
@@ -828,6 +870,10 @@ func draw_story_scene() -> void:
 		draw_texture_rect_region(BACKGROUNDS["shop"], Rect2(22, 44, 340, 97), Rect2(30, 66, 324, 92), Color("#d1b3aa"))
 		draw_rect(Rect2(21, 43, 342, 99), GOLD, false)
 		draw_tape(Vector2(278, 62))
+	if story_scene in ["shop_clock", "cinder_clock_reveal"]:
+		box(Rect2(150, 49, 84, 72), INK)
+		draw_rect(Rect2(150, 49, 84, 72), GOLD, false)
+		draw_story_clock(Vector2(192, 85), story_scene == "cinder_clock_reveal", 2.5)
 	if STORY_VIEWS.has(story_scene):
 		draw_texture_rect_region(STORY_VIEWS[story_scene], Rect2(17, 47, 350, 94), Rect2(13, 77, 358, 96))
 		draw_rect(Rect2(16, 46, 352, 96), GOLD, false)

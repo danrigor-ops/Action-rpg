@@ -98,6 +98,8 @@ var spring_repaired := false
 var pending_hearts := 0
 var depot_clear := false
 var foreman_defeated := false
+var clock_identified := false
+var departure_discussed := false
 var merchant_met := false
 var lunch_returned := false
 var hub_past := false
@@ -170,11 +172,16 @@ func links_here() -> Array:
 	if room == "workshop":
 		return [[Vector2(205, 177), "cinder_square", Vector2(72, 103), "Market Square"]]
 	if room == "boss":
+		if step == "return" and not clock_identified:
+			return []
 		return [[Vector2(31, 161), "f_dispatch", Vector2(317, 123), "Bulkhead"]]
 	return ROOM_LINKS.get(room, [])
 
 func actions_here() -> Array:
 	match room:
+		"boss":
+			if step == "return" and not clock_identified:
+				return [[Vector2(308, 140), "clock_fragment", "Painted fragment"]]
 		"cinder_square":
 			return [[Vector2(145, 111), "merchant", "Ration vendor"],
 				[Vector2(222, 104), "notice", "Route board"]]
@@ -284,6 +291,10 @@ func take_cinder_link(link: Array) -> void:
 		if not forged or not depot_clear:
 			say_scene("cinder_depot_locked")
 			return
+		if not departure_discussed:
+			departure_discussed = true
+			say_scene("cinder_departure")
+			return
 		cinder_active = false
 		if saved_siding_step.is_empty():
 			start_ironwood()
@@ -299,6 +310,9 @@ func take_cinder_link(link: Array) -> void:
 
 func perform_cinder_action(action: String) -> void:
 	match action:
+		"clock_fragment":
+			clock_identified = true
+			say_scene("cinder_clock_reveal")
 		"merchant":
 			merchant_met = true
 			if canteen_loot and not lunch_returned:
@@ -546,8 +560,10 @@ func objective_text() -> String:
 		return super.objective_text()
 	if room == "boss" and step in ["boss", "bladder"]:
 		return super.objective_text()
+	if room == "boss" and step == "return" and not clock_identified:
+		return "Look at the painted fragment beside the furnace."
 	if forged:
-		return "Explore Cinder Ward or clear the tram depot. M Map / T Echo"
+		return "Take the tram when you’re ready." if departure_discussed else "Follow the freight route. Clear the tram depot."
 	if bladder:
 		return "Bring the pressure bladder to Brakka's workshop. M Map"
 	if tool_loan:
@@ -560,6 +576,8 @@ func controls_text() -> String:
 	return super.controls_text()
 
 func draw_room_objects() -> void:
+	if cinder_active and room == "boss" and step == "return" and not clock_identified:
+		draw_story_clock(Vector2(308, 140), true)
 	if not cinder_active:
 		super.draw_room_objects()
 		if room == "ironwood" and visited.has("cinder_square"):
