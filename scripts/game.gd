@@ -2,6 +2,16 @@ extends Node2D
 
 const Tone = preload("res://scripts/tone.gd")
 const STORY = preload("res://scripts/story.gd")
+const HERO_IDLE = preload("res://art/cast/ray_idle.png")
+const HERO_WALK = preload("res://art/cast/ray_walk.png")
+const HERO_COMBAT = preload("res://art/cast/ray_combat.png")
+const HERO_CELL := Vector2(40, 32)
+const LOCAL_CAST = preload("res://art/cast/brakka_uncle.png")
+const LOCAL_CELL := Vector2(32, 28)
+const KETTLE_CAST = preload("res://art/cast/kettle_mimic.png")
+const KETTLE_CELL := Vector2(36, 26)
+const BASILISK_CAST = preload("res://art/cast/boiler_basilisk.png")
+const BASILISK_CELL := Vector2(88, 54)
 const ROOM_NAMES := {
 	"shop": "MELAKA  /  1997", "lift": "GRIMHOLLOW  /  FURNACE LIFT",
 	"workshop": "CINDER WARD  /  BRAKKA'S WORKSHOP",
@@ -688,8 +698,10 @@ func draw_room_objects() -> void:
 				draw_barrier(308, 76, 178)
 	if step == "hinge":
 		draw_pickup(mimic_drop, GOLD)
+	if room == "boss" and step in ["bladder", "return"]:
+		draw_cast_frame(BASILISK_CAST, BASILISK_CELL, frame_cell(5), boss, boss_direction.x < 0, Color("#aaa29a"), 38.0)
 	if step == "bladder":
-		draw_pickup(boss, MINT)
+		draw_pickup(boss - Vector2(0, 15), MINT)
 	draw_marker(marker)
 
 func draw_marker(marker: Vector2) -> void:
@@ -755,14 +767,16 @@ func draw_cast() -> void:
 				draw_actor(BRAKKA, BRAKKA_SPOT, false)
 			"mimic":
 				var flashing := mimic_state == "tell" and int(time * 18.0) % 2 == 0
-				draw_actor(MIMIC, mimic, ray.x < mimic.x, Color(1.0, 0.70, 0.52) if flashing else Color.WHITE)
+				draw_cast_frame(KETTLE_CAST, KETTLE_CELL, frame_cell(mimic_sprite_pose(mimic_state)), mimic,
+					ray.x < mimic.x, Color(1.0, 0.70, 0.52) if flashing else Color.WHITE, 14.0)
 				if flashing:
 					label_at(mimic - Vector2(2, 17), "!", 10, GOLD)
 			"boss":
 				var flashing := boss_state == "tell" and int(time * 18.0) % 2 == 0
-				draw_actor(BASILISK, boss, boss_direction.x < 0, Color(1.0, 0.72, 0.60) if flashing else Color.WHITE, 2.0)
+				draw_cast_frame(BASILISK_CAST, BASILISK_CELL, frame_cell(basilisk_sprite_pose(boss_state)), boss,
+					boss_direction.x < 0, Color(1.0, 0.72, 0.60) if flashing else Color.WHITE, 38.0)
 				if boss_state == "stunned":
-					label_at(boss - Vector2(16, 34), "STUCK!", 8, GOLD)
+					label_at(boss - Vector2(16, 39), "STUCK!", 8, GOLD)
 	if steam_time > 0.0:
 		for index in range(8):
 			var travel := index * 6.0 + (0.28 - steam_time) * 43.0
@@ -771,7 +785,70 @@ func draw_cast() -> void:
 			var extent := 2.0 + index % 3
 			box(Rect2(location, Vector2(extent, extent)), Color((MINT if index % 2 == 0 else CREAM), minf(steam_time * 6.0, 1.0)))
 
+func frame_cell(index: int) -> Vector2i:
+	return Vector2i(index % 3, 0 if index < 3 else 1)
+
+func mimic_sprite_pose(state: String) -> int:
+	match state:
+		"approach": return int(time * 9.0) % 2
+		"tell": return 2
+		"bite", "dash": return 3
+		"recover": return 4
+		"open": return 5
+		_: return 0
+
+func basilisk_sprite_pose(state: String) -> int:
+	match state:
+		"tell": return 1
+		"charge": return 2
+		"stunned": return 3
+		"recover": return 4
+		_: return 0
+
+func ray_direction_index() -> int:
+	if absf(facing.y) >= absf(facing.x):
+		return 0 if facing.y >= 0.0 else 3
+	return 1 if facing.x < 0.0 else 2
+
+# x selects the sheet, y the frame within a direction, z the direction.
+# This reads the existing gameplay timers without changing their durations.
+func ray_sprite_pose() -> Vector3i:
+	var direction := ray_direction_index()
+	if evade_time > 0.0 or invulnerable > 0.60:
+		return Vector3i(2, 3, direction)
+	if attack_time > 0.0:
+		return Vector3i(2, 0 if attack_time > 0.18 else 1, direction)
+	if guard_time > 0.0:
+		return Vector3i(2, 2, direction)
+	if steam_time > 0.0:
+		return Vector3i(2, 0, direction)
+	if moving and dialogue.is_empty():
+		return Vector3i(1, int(time * 9.0) % 4, direction)
+	return Vector3i(0, direction, 0)
+
+func draw_cast_frame(atlas: Texture2D, cell: Vector2, frame: Vector2i, at: Vector2, flip: bool = false,
+		tint: Color = Color.WHITE, shadow_width: float = 12.0, scale_factor: float = 1.0) -> void:
+	var foot := at.round()
+	var size := cell * scale_factor
+	box(Rect2(foot - Vector2(shadow_width * 0.5, 1), Vector2(shadow_width, 3)), Color("#322b36"))
+	draw_set_transform(foot, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
+	draw_texture_rect_region(atlas, Rect2(-Vector2(size.x * 0.5, size.y - 2).round(), size),
+		Rect2(Vector2(frame) * cell, cell), tint, false, true)
+	draw_set_transform(Vector2.ZERO)
+
 func draw_actor(image: Texture2D, at: Vector2, flip: bool, modulate_color: Color = Color.WHITE, scale_factor: float = 1.0, bob: float = 0.0) -> void:
+	if image == BRAKKA or image == STORY_PORTRAITS["UNCLE"]:
+		var is_brakka := image == BRAKKA
+		var pose := 0
+		if not dialogue.is_empty():
+			var speaker: String = dialogue.front()[0]
+			if speaker == ("BRAKKA" if is_brakka else "UNCLE"):
+				pose = 1 if story_scene in ["shop_repair", "service_recording", "meet_mimic", "cinder_forge"] else 2
+		elif is_brakka and room == "workshop" and int(time * 2.0) % 6 == 4:
+			pose = 1
+		draw_cast_frame(LOCAL_CAST, LOCAL_CELL, Vector2i(pose, 0 if is_brakka else 1),
+			at, flip, modulate_color, 14.0 * scale_factor, scale_factor)
+		return
 	var size := image.get_size() * scale_factor
 	var foot := at.round()
 	box(Rect2(foot - Vector2(size.x * 0.33, 2), Vector2(size.x * 0.66, 4)), Color("#322b36"))
@@ -782,7 +859,10 @@ func draw_actor(image: Texture2D, at: Vector2, flip: bool, modulate_color: Color
 
 func draw_ray() -> void:
 	if invulnerable == 0 or int(time * 21.0) % 2 == 0:
-		draw_actor(RAY, ray, facing.x < 0, Color.WHITE, 1.0, 1 if moving and int(time * 14.0) % 2 else 0)
+		var pose := ray_sprite_pose()
+		var atlas: Texture2D = [HERO_IDLE, HERO_WALK, HERO_COMBAT][pose.x]
+		var tint := Color("#ffd0bd") if invulnerable > 0.60 else Color.WHITE
+		draw_cast_frame(atlas, HERO_CELL, Vector2i(pose.y, pose.z), ray, false, tint)
 	if attack_time > 0.11:
 		var center := ray.round() - Vector2(0, 5)
 		var angle := facing.angle()

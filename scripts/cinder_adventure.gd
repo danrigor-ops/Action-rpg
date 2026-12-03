@@ -689,7 +689,11 @@ func draw_cast() -> void:
 		super.draw_cast()
 		return
 	if room == "f_pressure" and not cage_cleared:
-		draw_actor(MIMIC, cage_guard, ray.x < cage_guard.x, MINT if cage_state == "open" else Color.WHITE, 1.6)
+		var flashing := cage_state == "tell" and int(time * 18.0) % 2 == 0
+		var visible_state := "approach" if cage_state == "sleep" and cage_timer <= 0.0 else cage_state
+		var tint := MINT if cage_state == "open" else (Color("#ffd1a3") if flashing else Color.WHITE)
+		draw_cast_frame(KETTLE_CAST, KETTLE_CELL, frame_cell(mimic_sprite_pose(visible_state)), cage_guard,
+			ray.x < cage_guard.x, tint, 20.0, 1.5)
 		if cage_state == "tell":
 			label_at(cage_guard - Vector2(2, 25), "!", 11, GOLD)
 	if room == "cinder_square" and merchant_met:
