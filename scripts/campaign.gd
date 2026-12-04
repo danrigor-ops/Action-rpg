@@ -16,6 +16,9 @@ const BRAMBLE = preload("res://art/bramble.png")
 const IRONWOOD_CAST = preload("res://art/chapter2/cast.png")
 const IRONWOOD_PROPS = preload("res://art/chapter2/props.png")
 const IRONWOOD_STORY = preload("res://scripts/ironwood_story.gd")
+const IronwoodEcho = preload("res://scripts/ironwood_echo.gd")
+const ECHO_CHEST = preload("res://art/props/spritecook/chest_closed.png")
+const ECHO_CHEST_OPEN = preload("res://art/props/spritecook/chest_open.png")
 const IRONWOOD_CAST_CELL := Vector2(56, 53)
 const IRONWOOD_PROP_CELL := Vector2(38, 34)
 const IRONWOOD_CRATE = preload("res://art/props/spritecook/crate_intact.png")
@@ -41,6 +44,14 @@ const FAR_LOOT := Vector2(261, 158)
 const PLANS := Vector2(313, 115)
 const KNIGHT := Vector2(315, 151)
 const HOOK_RANGE := 108.0
+const ECHO_POST := Vector2(145, 92)
+const ECHO_CACHE := Vector2(227, 91)
+const ECHO_HEAR := 65.0
+const ECHO_MATCH := 25.0
+const ECHO_DECK := Rect2(159, 82, 63, 20)
+const ECHO_SHELF := Rect2(214, 79, 30, 26)
+const ECHO_BUILD := 0.42
+const ECHO_DURATION := 6.5
 
 var chapter_two := false
 var belt := false
@@ -68,12 +79,26 @@ var twins_target := Vector2.ZERO
 var twins_swing := 0
 var bell_ring_at := -10.0
 var bridge_lowered_at := -10.0
+var echo_listened := false
+var echo_cache_taken := false
+var echo_start_after_dialogue := false
+var echo_started := -10.0
+var echo_until := -10.0
+var echo_knock_at := -10.0
+var echo_next_knock := 0.0
+var echo_audio := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	super._ready()
 	bind_key("hook", KEY_B)
+	add_child(echo_audio)
+	echo_audio.stream = IronwoodEcho.make_knocks()
+	echo_audio.volume_db = -34.0
 
 func _input(event: InputEvent) -> void:
+	if chapter_two and room == "signal" and event.is_action_pressed("walkman") and not event.is_echo() and not paused and not complete and dialogue.is_empty():
+		listen_to_signal()
+		return
 	if event.is_action_pressed("hook") and not event.is_echo() and not paused and not complete and dialogue.is_empty():
 		throw_hook()
 		return
@@ -100,6 +125,10 @@ func _physics_process(delta: float) -> void:
 	if not chapter_two or paused or complete or not dialogue.is_empty():
 		return
 	hook_time = maxf(0.0, hook_time - delta)
+	if room == "signal":
+		tick_signal_echo()
+	elif echo_audio.playing:
+		echo_audio.stop()
 	if step == "ironwood_clear":
 		finish_chapter_two()
 		return
@@ -144,7 +173,11 @@ func blocked(point: Vector2) -> bool:
 		"tram":
 			return not TRAM_DECK.has_point(point)
 		"signal":
-			return point.x > 162 and point.x < 278 and (not bridge_open or absf(point.y - WINCH.y) > 13)
+			if point.x <= 162.0 or point.x >= 278.0:
+				return false
+			if bridge_open and absf(point.y - WINCH.y) <= 13.0:
+				return false
+			return not (has_signal_echo() and time - echo_started >= ECHO_BUILD and on_signal_echo(point))
 	return false
 
 func target() -> Vector2:
@@ -165,6 +198,11 @@ func use() -> void:
 		return
 	if not chapter_two and step != "ironwood_gate":
 		super.use()
+		return
+	if room == "signal" and not echo_cache_taken and has_signal_echo() and on_signal_echo(ray) and ray.distance_to(ECHO_CACHE) <= 14.0:
+		echo_cache_taken = true
+		scrap += 3
+		say_scene("signal_echo_cache")
 		return
 	if ray.distance_to(target()) > 22.0:
 		return
@@ -431,6 +469,8 @@ func objective_text() -> String:
 	return super.objective_text()
 
 func controls_text() -> String:
+	if chapter_two and room == "signal":
+		return "WASD Move   E Use   B Hook   T Walkman"
 	if bridgehook:
 		return "WASD Move    E Use    Z Swing    X Dodge    C Guard    V Steam    B Hook"
 	return super.controls_text()
@@ -524,11 +564,91 @@ func draw_tram_motion() -> void:
 		draw_arc(position, 11 + sin(time * 10) * 3.0, 0, TAU, 12, GOLD, 1)
 		label_at(position - Vector2(8, 13), "!", 10, GOLD)
 
+func on_signal_echo(at: Vector2) -> bool:
+	return ECHO_DECK.has_point(at) or ECHO_SHELF.has_point(at)
+
+func has_signal_echo() -> bool:
+	return echo_started >= 0.0 and (time < echo_until or (ray.x > 162 and on_signal_echo(ray)))
+
+func can_hear_signal() -> bool:
+	return ray.x <= 162 and ray.distance_to(ECHO_POST) <= ECHO_HEAR
+
+func tick_signal_echo() -> void:
+	if echo_start_after_dialogue:
+		echo_start_after_dialogue = false
+		restore_signal_echo()
+	if echo_started >= 0.0 and not has_signal_echo():
+		# Never remove the floor under Ray; expire it only after he reaches the bank.
+		echo_started = -10.0
+	if echo_cache_taken or has_signal_echo() or not can_hear_signal():
+		return
+	if time >= echo_next_knock:
+		echo_knock_at = time
+		echo_next_knock = time + 3.0
+		var distance := clampf(ray.distance_to(ECHO_POST) / ECHO_HEAR, 0.0, 1.0)
+		echo_audio.volume_db = lerpf(-16.0, -34.0, distance)
+		echo_audio.play()
+
+func listen_to_signal() -> void:
+	if not can_hear_signal():
+		return
+	var close := ray.distance_to(ECHO_POST) <= ECHO_MATCH
+	if not echo_listened:
+		echo_listened = true
+		echo_start_after_dialogue = close
+		echo_audio.stop()
+		say_scene("signal_echo_knocks")
+	elif close:
+		restore_signal_echo()
+	else:
+		announce("The knocks are louder near the north bank.", "interact")
+
+func restore_signal_echo() -> void:
+	echo_started = time
+	echo_until = time + ECHO_DURATION
+	echo_audio.stop()
+	echo_audio.volume_db = -19.0
+	echo_audio.play()
+
+func draw_signal_echo() -> void:
+	var post := ECHO_POST - Vector2(0, 4)
+	# A chipped post is the only fixed landmark; no quest arrow or map pin.
+	box(Rect2(post - Vector2(4, 8), Vector2(9, 15)), Color("#282331"))
+	box(Rect2(post - Vector2(2, 6), Vector2(5, 11)), Color("#6c5c58"))
+	box(Rect2(post + Vector2(-2, 0), Vector2(4, 2)), Color("#9a7f66"))
+	draw_line(Vector2(150, 94), Vector2(166, 96), Color("#5a595b"), 2)
+	draw_line(Vector2(156, 98), Vector2(163, 98), Color("#6a6363"), 1)
+	var knock_age := time - echo_knock_at
+	if not echo_cache_taken and can_hear_signal() and knock_age >= 0 and knock_age < IronwoodEcho.BEAT * 2.0 + 0.09:
+		var beat := fposmod(knock_age, IronwoodEcho.BEAT)
+		if beat < 0.09:
+			var a := (1.0 - beat / 0.09) * (1.0 - ray.distance_to(ECHO_POST) / (ECHO_HEAR + 9))
+			box(Rect2(post - Vector2(1, 10), Vector2(3, 3)), Color(CREAM, a))
+			draw_arc(post, 7 + floorf(beat * 65), -2.8, -0.38, 9, Color(MINT, a), 1.0)
+	if echo_listened and not has_signal_echo() and can_hear_signal() and ray.distance_to(ECHO_POST) <= ECHO_MATCH:
+		draw_action_hint(ECHO_POST, "T")
+	if not has_signal_echo():
+		return
+	var open := smoothstep(0.0, ECHO_BUILD, time - echo_started)
+	for n in range(3):
+		var part := clampf(open * 1.4 - float(n) * 0.20, 0, 1)
+		var center := Vector2(170 + n * 21, 91 + 5.0 * (1.0 - part))
+		draw_chapter_prop(Art.BRIDGE, center, Vector2(44, 48), Color(0.76, 0.94, 0.91, part))
+	var shelf := Color("#284a4a", open)
+	box(Rect2(214, 80, 30, 23), shelf)
+	draw_rect(Rect2(214, 80, 30, 23), Color(MINT, 0.54 * open), false)
+	var box_sprite := ECHO_CHEST_OPEN if echo_cache_taken else ECHO_CHEST
+	var size: Vector2 = box_sprite.get_size()
+	draw_texture(box_sprite, (ECHO_CACHE - Vector2(size.x * 0.5, size.y - 2)).round(), Color(0.86, 1, 0.94, open))
+	if not echo_cache_taken and on_signal_echo(ray) and ray.distance_to(ECHO_CACHE) <= 14.0:
+		draw_action_hint(ECHO_CACHE, "E")
+
 func draw_signal() -> void:
 	for n in range(19):
 		var x := 168 + (n * 29) % 103
 		var y := fposmod(float(n * 43) + time * (7 + n % 4), 142) + 55
 		box(Rect2(Vector2(x, y).round(), Vector2(5 + n % 5, 1)), Color("#7fb7bf53"))
+	draw_signal_echo()
 	if bridge_open:
 		for x in [173, 200, 227, 254, 273]:
 			draw_chapter_prop(Art.BRIDGE, Vector2(x, WINCH.y), Vector2(48, 52))

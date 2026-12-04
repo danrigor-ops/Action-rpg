@@ -23,7 +23,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | B | Fire the Bridgehook after crafting it |
 | G (hold) | Plant the Counterweight Core to stand firm against the current |
 | X then Z | Use the Feather Spring for a longer dodge strike |
-| T | Tune the old stair in Cinder Ward after the workshop repair, or switch eras in the Crown Engine Tower |
+| T | Use the Walkman at the old stair in Cinder Ward, in Signal Gorge, or in the Crown Engine Tower |
 | M | Open the discovered-room map in Cinder Ward and the furnace |
 | R | Open the postgame Clockwork Annex from the ending screen |
 | Z (hold) | Charge the Rewind Ratchet in the annex after crafting it |
@@ -42,7 +42,7 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 
 **Optional discoveries in Chapter 1.** The borrowed tool opens the Salvage Gantry chest, which holds one heart shard. Bring the tool to Brakka's bench to tune the Walkman early, or receive the tuning when the Steam Pommel is forged. At the old stair, T restores and catches a support beam, opening the pump house. Return with the permanent Steam Pommel to restart its impeller and release the second heart shard. Collecting both adds one maximum heart for the rest of the run. The vendor also rewards a lost lunch tin from Stores with scrap and a refill. Solved puzzles and collected rewards persist when revisiting rooms during the run. M shows connections, visited rooms, and pressure-line status.
 
-**2. The Ironwood Road.** Find the valve wheel and drive belt, fix the tram, and fight off two bramble imps on the ride. In Splitrail Depot, ring the carriage bell during the Troll Twins' windup. Each opening gives Ray time to land up to two hits. Retrieve their bent toll-bar hook, craft the Bridgehook at Brakka's bench, and use it to cross Signal Gorge. Sir Gorrin lets Ray and Brakka take the reservoir plans into the capital.
+**2. The Ironwood Road.** Find the valve wheel and drive belt, fix the tram, and fight off two bramble imps on the ride. In Splitrail Depot, ring the carriage bell during the Troll Twins' windup. Each opening gives Ray time to land up to two hits. Retrieve their bent toll-bar hook, craft the Bridgehook at Brakka's bench, and use it to cross Signal Gorge. Sir Gorrin lets Ray and Brakka take the reservoir plans into the capital. If you hear three knocks in Signal Gorge, the Walkman can pick up a separate, optional trail.
 
 **3. The City of Empty Wells.** Use both weapon fittings to reach the Drowned Guildhall and free Dama. At the Three-Well Court, watch the marked ripples. Dodge out of the slap radius or guard just before impact, then strike the exposed arm. Bring the ink pearl to Dama's workbench. The Ink Guard can interrupt the cistern wisp and expose a hidden survey mark that opens the crown engine's test window.
 
@@ -59,7 +59,7 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scenes/main.tscn` is the entry scene.
 - `scripts/game.gd` contains shared systems, the prologue, workshop tutorial, and original boiler boss.
 - `scripts/cinder_adventure.gd` connects the expanded Cinder Ward and branching furnace dungeon to the campaign.
-- `scripts/campaign.gd` contains Chapter 2 and its transition.
+- `scripts/campaign.gd` contains Chapter 2, including the optional Walkman trail. Its knock sample is synthesized by `scripts/ironwood_echo.gd`.
 - `scripts/empty_wells.gd` contains Chapter 3 and its transition.
 - `scripts/ledger_vault.gd` contains Chapter 4 and its transition.
 - `scripts/flint_keep.gd` contains Chapter 5 and its transition.

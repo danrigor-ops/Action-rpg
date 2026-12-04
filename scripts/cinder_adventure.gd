@@ -99,6 +99,7 @@ const ADVENTURE_BACKDROPS := {
 
 var cinder_active := false
 var map_open := false
+var paused_before_map := false
 var visited: Dictionary = {}
 var stores_key := false
 var cooling_blocked := false
@@ -138,12 +139,11 @@ func _input(event: InputEvent) -> void:
 	if map_open:
 		if not event.is_echo() and (event.is_action_pressed("cinder_map") or event.is_action_pressed("use") or event.is_action_pressed("pause_game")):
 			map_open = false
-			paused = false
+			paused = paused_before_map
 		return
 	if cinder_active and not title_screen and not event.is_echo():
 		if event.is_action_pressed("cinder_map") and dialogue.is_empty():
-			map_open = true
-			paused = true
+			open_cinder_map()
 			return
 		if event.is_action_pressed("walkman") and not paused and dialogue.is_empty():
 			if room == "pump_steps":
@@ -152,6 +152,13 @@ func _input(event: InputEvent) -> void:
 				announce("The tape catches an echo by the old stair.", "interact")
 			return
 	super._input(event)
+
+func open_cinder_map() -> void:
+	if map_open:
+		return
+	paused_before_map = paused
+	map_open = true
+	paused = true
 
 func _draw() -> void:
 	super._draw()
@@ -341,8 +348,7 @@ func perform_cinder_action(action: String) -> void:
 			else:
 				say_scene("cinder_vendor" if not lunch_returned else "cinder_vendor_after")
 		"notice":
-			map_open = true
-			paused = true
+			open_cinder_map()
 		"stores_key":
 			if not stores_key:
 				stores_key = true

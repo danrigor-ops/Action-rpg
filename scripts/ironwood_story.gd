@@ -40,6 +40,17 @@ const SCENES := {
 		["RAY", "I can tell you off now if it'd help."],
 		["BRAKKA", "You can hook that brass ring. That's the footbridge release."],
 	],
+	"signal_echo_knocks": [
+		["DAMA, ON TAPE", "Three knocks. Maintenance spur on the north bank. Stand by the chipped post and play that back."],
+		["RAY", "She left instructions on a tape that's older than the bridge."],
+		["BRAKKA", "She left instructions on my sandwiches. Mostly about not touching the valves."],
+	],
+	"signal_echo_cache": [
+		["DAMA, ON TAPE", "Brakka, one plank's loose, so I put the good spanner in the chest. If you borrow it, bring it back before I notice."],
+		["BRAKKA", "I put it back every time."],
+		["DAMA, ON TAPE", "Yes, I noticed you putting it back. I sharpened the pencil you left in its place."],
+		["BRAKKA", "She never did tell me how she knew. Take the scrap, Ray. Leave the spanner."],
+	],
 	"reservoir_plans": [
 		["RAY", "That's a reservoir, isn't it? They brought railway all the way here for a hole that never got dug."],
 		["BRAKKA", "Mum marked the highest spring. Water would've reached the city without touching the crown's engine."],
