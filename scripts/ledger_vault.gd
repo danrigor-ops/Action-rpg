@@ -1,10 +1,10 @@
 extends "res://scripts/empty_wells.gd"
 
 const VAULT_ART := {
-	"ledger_registry": preload("res://art/ledger_registry.png"),
-	"vault_catwalk": preload("res://art/vault_catwalk.png"),
-	"wyrm_auction": preload("res://art/wyrm_auction.png"),
-	"vault_drain": preload("res://art/vault_drain.png"),
+	"ledger_registry": preload("res://art/chapter4/ledger_registry.png"),
+	"vault_catwalk": preload("res://art/chapter4/vault_catwalk.png"),
+	"wyrm_auction": preload("res://art/chapter4/wyrm_auction.png"),
+	"vault_drain": preload("res://art/chapter4/vault_drain.png"),
 }
 const VAULT_TITLES := {
 	"ledger_registry": "GILDED LEDGER VAULT  /  REGISTRY",
@@ -12,7 +12,66 @@ const VAULT_TITLES := {
 	"wyrm_auction": "GILDED LEDGER VAULT  /  AUCTION FLOOR",
 	"vault_drain": "GILDED LEDGER VAULT  /  DRAINAGE CHANNEL",
 }
-const WYRM = preload("res://art/auditor_wyrm.png")
+const VAULT_CAST = preload("res://art/chapter4/vault_cast.png")
+const VAULT_CELL := Vector2(72, 52)
+const VAULT_CRATE = preload("res://art/props/spritecook/crate_intact.png")
+const VAULT_BARREL = preload("res://art/props/spritecook/barrel.png")
+const VAULT_TORCH = preload("res://art/props/spritecook/torch_stand.png")
+const VAULT_SCENES := {
+	"vault_arrival": [
+		["RAY", "They put a velvet rope around the emergency exit."],
+		["BRAKKA", "Once the city paid for both. Now the rope belongs to the vault and the exit is Lot Two."],
+		["RAY", "Please tell me the pressure regulator isn't on that list."],
+		["BRAKKA", "Lot Seven. Mum said there's an erased entry under the sale. Try your Ink Guard on the ledger."],
+	],
+	"read_emergency_clause": [
+		["RAY", "Section Seven. In a water emergency, the district gets the regulator. No sale, no auction."],
+		["BRAKKA", "Mum used to read that line out loud at inspections. She said it was the only line anybody would ever need."],
+		["RAY", "Who's the signature under the bit where they crossed it out?"],
+		["BRAKKA", "The Auditor's. Bring it. He can hardly object to his own handwriting."],
+		["RAY", "A dragon who can repossess the floor? I reckon he'll find a way."],
+	],
+	"vault_catwalk_arrival": [
+		["BRAKKA", "Next time Mum asks what we did with the Bridgehook, we took the stairs."],
+		["RAY", "There aren't any stairs."],
+		["BRAKKA", "Exactly. Hook the brass ring. We'll reach the auction under the balcony."],
+	],
+	"wyrm_intro": [
+		["AUDITOR WYRM", "Lot Seven. One pressure regulator. Lightly used, rarely in the public interest. Do I hear a hundred crowns?"],
+		["RAY", "Section Seven. The well queues go round the block. You signed the rule that gives them this regulator."],
+		["AUDITOR WYRM", "An objection! Please file one original and three copies. Also, the floor you're standing on is mine now."],
+		["BRAKKA", "Move off the marked lots. When the stamp jams, hit the clasp under his chin."],
+	],
+	"regulator_released": [
+		["AUDITOR WYRM", "Fine. Released under Section Seven. I keep the receipt."],
+		["RAY", "Can you stamp my copy? In case the next person wants me to fight the floor."],
+		["AUDITOR WYRM", "No. Someone appears to have damaged my stamp."],
+		["BRAKKA", "Bring his counterweight to the bench. We'll get the regulator out through the drain."],
+	],
+	"counterweight_fitted": [
+		["BRAKKA", "Counterweight Core fitted. Hold G to stand firm in the flow. Press E beside a latch."],
+		["RAY", "A sword with a parking brake. Finally."],
+	],
+	"drain_arrival": [
+		["RAY", "How do you know where the drain goes?"],
+		["BRAKKA", "Mum used to leave the gate open when those men came to auction off her tools. Follow the dry bank. Step in beside each latch, hold G, then press E."],
+	],
+	"regulator_handover": [
+		["DAMA", "You got it. This can feed the first district, if we reopen the sluice at Flint Keep."],
+		["BRAKKA", "The Auditor put it in a sale. Your old rule was still there under the ink, though."],
+		["DAMA", "You left him the receipt, I hope. He used to keep those in his socks."],
+		["SIR GORRIN", "Varruk sent knights to close the keep. They have my old orders."],
+		["RAY", "Can you get them to listen?"],
+		["SIR GORRIN", "I'll give them a new order in person. I'll meet you at the intake."],
+	],
+	"wyrm_retry": [
+		["BRAKKA", "The middle aisle stays put. No idea why. Let's not give him a chance to look it up."],
+	],
+	"vault_invoice": [
+		["RAY", "Lot Seven. Pay in full. No coins showing unusual wear or signs of empathy."],
+		["BRAKKA", "That last bit is new. Someone crossed out 'tin'."],
+	],
+}
 const LEDGER := Vector2(178, 124)
 const REGISTRY_DOOR := Vector2(344, 119)
 const AUCTION_RING := Vector2(228, 123)
@@ -33,6 +92,8 @@ const EMBER := Color("#f5a272")
 var chapter_four := false
 var ledger_visible := false
 var auction_bridge := false
+var vault_bridge_reveal_at := -10.0
+var vault_last_latch_at := -10.0
 var weight_loot := false
 var has_regulator := false
 var counterweight_core := false
@@ -44,6 +105,11 @@ var wyrm_timer := 1.1
 var invoices: Array[Vector2] = []
 var invoice_velocity: Array[Vector2] = []
 var invoice_target := Vector2.DOWN
+
+func scene_lines(beat: String) -> Array:
+	if VAULT_SCENES.has(beat):
+		return VAULT_SCENES[beat]
+	return super.scene_lines(beat)
 
 func _ready() -> void:
 	super._ready()
@@ -161,6 +227,7 @@ func use() -> void:
 				announce("Step into the flow, hold G, then press E", "interact")
 				return
 			opened_latches += 1
+			vault_last_latch_at = time
 			if opened_latches == SLUICE_LATCHES.size():
 				step = "deliver_regulator"
 				announce("Both latches open. The channel is draining.", "clear")
@@ -176,6 +243,7 @@ func throw_hook() -> void:
 	if step == "vault_ring" and ready and hook_time > 0.0 and aimed_at(AUCTION_RING, HOOK_RANGE, 0.76):
 		hook_end = AUCTION_RING
 		auction_bridge = true
+		vault_bridge_reveal_at = time
 		step = "enter_auction"
 		announce("Service catwalk lowered", "clear")
 
@@ -354,20 +422,43 @@ func draw_room_objects() -> void:
 		return
 	match room:
 		"ledger_registry":
+			draw_vault_decor(VAULT_CRATE, Vector2(82, 61))
 			draw_ledger()
 		"vault_catwalk":
+			draw_vault_decor(VAULT_TORCH, Vector2(45, 62))
 			draw_crossing(151, 260, AUCTION_RING, auction_bridge)
+			if auction_bridge:
+				draw_vault_bridge_glint()
 		"wyrm_auction":
 			draw_auction()
 		"vault_drain":
+			draw_vault_decor(VAULT_BARREL, Vector2(74, 65))
 			draw_drain()
 	if step in ["enter_catwalk", "enter_auction", "enter_drain", "deliver_regulator"]:
 		draw_door(target())
 	draw_marker(target())
 
+func draw_vault_decor(texture: Texture2D, foot: Vector2) -> void:
+	draw_texture(texture, (foot - Vector2(texture.get_width() * 0.5, texture.get_height())).round())
+
+func draw_vault_prop(index: int, position: Vector2, visible_size: Vector2, tint: Color = Color.WHITE) -> void:
+	var origin := Vector2(index * 72, 52)
+	var padding := Vector2(14, 8)
+	var size := VAULT_CELL - padding * 2.0
+	draw_texture_rect_region(VAULT_CAST, Rect2((position - visible_size * 0.5).round(), visible_size),
+		Rect2(origin + padding, size), tint)
+
+func draw_vault_bridge_glint() -> void:
+	var age := time - vault_bridge_reveal_at
+	if age > 0.6:
+		return
+	var at := Vector2(roundf(151.0 + 106.0 * age / 0.6), AUCTION_RING.y)
+	for y in [-11, 10]:
+		box(Rect2(at + Vector2(-6, y), Vector2(8, 2)), Color(CREAM, 1.0 - age / 0.6))
+		box(Rect2(at + Vector2(-12, y), Vector2(3, 1)), Color(EMBER, 0.8 - age))
+
 func draw_ledger() -> void:
-	box(Rect2(LEDGER - Vector2(12, 6), Vector2(24, 13)), INK)
-	box(Rect2(LEDGER - Vector2(10, 5), Vector2(20, 9)), Color("#ac886c") if ledger_visible else Color("#594656"))
+	draw_vault_prop(0, LEDGER, Vector2(32, 25), Color.WHITE if ledger_visible else Color("#6a5665"))
 	if ledger_visible:
 		for x in [-7, 2]:
 			box(Rect2(LEDGER + Vector2(x, -3), Vector2(5, 1)), INK_COLOR)
@@ -377,11 +468,13 @@ func draw_ledger() -> void:
 
 func draw_auction() -> void:
 	if not has_regulator:
-		box(Rect2(REGULATOR - Vector2(9, 12), Vector2(18, 15)), INK)
-		box(Rect2(REGULATOR - Vector2(7, 10), Vector2(14, 11)), GOLD)
-		draw_arc(REGULATOR - Vector2(0, 5), 4.0, 0, TAU, 10, EMBER, 2)
+		draw_vault_prop(1, REGULATOR - Vector2(0, 5), Vector2(24, 22))
+		var glint := int(time * 6.0) % 11
+		if glint < 3:
+			box(Rect2(REGULATOR + Vector2(5, -10), Vector2(1, 2)), CREAM)
 	if step == "collect_weight":
-		draw_pickup(COUNTERWEIGHT_DROP, GOLD)
+		var height := roundf(sin(time * 5.0) * 2.0)
+		draw_vault_prop(2, COUNTERWEIGHT_DROP + Vector2(0, height), Vector2(20, 17))
 	if step != "wyrm_fight":
 		return
 	if wyrm_state in ["notice", "seized"]:
@@ -398,10 +491,18 @@ func draw_auction() -> void:
 		for i in range(3):
 			var dot := (WYRM_SEAT + invoice_target * (28 + i * 10)).round()
 			box(Rect2(dot - Vector2(1, 1), Vector2(3, 3)), EMBER)
-	for point in invoices:
-		draw_circle(point.round(), 5.0, Color("#d56c56"))
-		box(Rect2(point.round() - Vector2(3, 4), Vector2(6, 8)), CREAM)
-		box(Rect2(point.round() - Vector2(2, 1), Vector2(4, 1)), EMBER)
+	for i in range(invoices.size()):
+		var point := invoices[i].round()
+		var tilt := roundf(sin(time * 22.0 + i * 1.6) * 2.0)
+		for trail in range(3):
+			var drag := invoice_velocity[i].normalized() * float(3 + trail * 2)
+			box(Rect2((point - drag + Vector2(0, trail - 1)).round(), Vector2(2, 1)),
+				Color(EMBER, 0.9 - trail * 0.24))
+		var sheet := PackedVector2Array([point + Vector2(-4, -5), point + Vector2(3, -4 + tilt),
+			point + Vector2(4, 4 + tilt), point + Vector2(-3, 4)])
+		draw_colored_polygon(sheet, CREAM)
+		box(Rect2(point - Vector2(2, 1), Vector2(4, 1)), EMBER)
+		box(Rect2(point + Vector2(-1, 2), Vector2(2, 1)), Color("#945659"))
 
 func draw_drain() -> void:
 	if opened_latches < SLUICE_LATCHES.size():
@@ -414,7 +515,16 @@ func draw_drain() -> void:
 		var color := MINT if opened_latches > i else GOLD
 		box(Rect2(latch - Vector2(7, 7), Vector2(14, 13)), INK)
 		draw_arc(latch, 5.0, 0, TAU, 10, color, 2.0)
-		draw_line(latch - Vector2(4, 0), latch + Vector2(4, 0), color, 1.0)
+		var phase := PI * 0.5 if opened_latches > i else 0.0
+		if i == opened_latches - 1:
+			var age := time - vault_last_latch_at
+			phase *= smoothstep(0.0, 0.3, age)
+			if age < 0.55:
+				for k in range(6):
+					var spray := (latch + Vector2.from_angle(k * TAU / 6.0) * (7.0 + age * 25.0)).round()
+					box(Rect2(spray, Vector2(2, 1)), Color(MINT, 0.8 - age))
+		var lever := (Vector2.from_angle(phase) * 4.0).round()
+		draw_line(latch - lever, latch + lever, color, 1.0)
 
 func draw_cast() -> void:
 	if not chapter_four:
@@ -424,18 +534,33 @@ func draw_cast() -> void:
 		"ledger_registry":
 			draw_actor(BRAKKA, Vector2(59, 114), false)
 		"wyrm_auction":
-			var tint := EMBER if step == "wyrm_fight" and wyrm_state == "invoice" else Color.WHITE
-			draw_actor(WYRM, WYRM_SEAT, ray.x < WYRM_SEAT.x, tint, 2.0)
+			var tint := Color("#ffcc95") if step == "wyrm_fight" and wyrm_state == "invoice" else Color.WHITE
+			var stamp_pose := 0
+			var settle := roundf(sin(time * 3.5))
+			if wyrm_hp <= 0 or (step == "wyrm_fight" and wyrm_state == "open"):
+				stamp_pose = 2
+				settle = 0
+			elif step == "wyrm_fight" and wyrm_state in ["invoice", "notice"]:
+				stamp_pose = 1
+				settle = roundf(sin(time * 16.0))
+			draw_cast_frame(VAULT_CAST, VAULT_CELL, Vector2i(stamp_pose, 0), WYRM_SEAT + Vector2(0, settle),
+				ray.x > WYRM_SEAT.x, tint, 36.0)
 			if step == "wyrm_fight" and wyrm_state == "open":
 				label_at(WYRM_SEAT - Vector2(17, 39), "OPEN!", 9, MINT)
 			if step in ["craft_counterweight", "enter_drain"]:
 				draw_actor(BRAKKA, VAULT_BENCH - Vector2(12, 3), false)
 		"vault_drain":
 			if step in ["deliver_regulator", "vault_clear"]:
-				draw_actor(DAMA, DRAIN_EXIT - Vector2(22, 4), false)
+				draw_dama_actor(DRAIN_EXIT - Vector2(22, 4), false)
 	draw_ray()
 	draw_hook_line()
 	draw_ink_burst()
 	if anchored():
 		draw_line(ray.round() - Vector2(9, 1), ray.round() + Vector2(9, 1), GOLD, 2.0)
 		draw_arc(ray.round() + Vector2(0, 3), 10.0, 0, PI, 10, MINT, 1.0)
+
+func draw_dialogue() -> void:
+	super.draw_dialogue()
+	if chapter_four and dialogue[0][0] == "AUDITOR WYRM":
+		box(Rect2(17, 153, 34, 34), Color("#423447"))
+		draw_texture_rect_region(VAULT_CAST, Rect2(18, 155, 32, 30), Rect2(3, 2, 66, 50))

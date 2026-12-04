@@ -1,0 +1,4 @@
+# Chapter 3: Empty Wells art
+Custom 4-by-3 64px atlas generated with ChatGPT ImageGen, reduced with transparent padding. Tile enum order is in scripts/empty_wells.gd. New featured sprites: Dama's two poses, crowned Kraken and arm, ink pearl, the cistern wisp, and five original environmental objects. Chapter 1 Ray/Brakka sprites and dialogue portraits are reused. Common crates, barrels and torch stands come from the already licensed CC0 SpriteCook pack at art/props/spritecook.
+
+All five Chapter 3 backgrounds retain the prior authored room and obstacle geometry. Their floors composite tonal grain from the prior original ChatGPT-generated Grimhollow material sheet; overlays add working water, inspectable ephemera, and new dungeon props. No imported art changes walkable zones, cues, interaction points or attack timings.

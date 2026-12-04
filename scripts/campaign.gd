@@ -1,10 +1,10 @@
 extends "res://scripts/game.gd"
 
 const IRONWOOD_BACKGROUNDS := {
-	"ironwood": preload("res://art/ironwood.png"),
-	"tram": preload("res://art/tram.png"),
-	"depot": preload("res://art/depot.png"),
-	"signal": preload("res://art/signal.png"),
+	"ironwood": preload("res://art/chapter2/ironwood.png"),
+	"tram": preload("res://art/chapter2/tram.png"),
+	"depot": preload("res://art/chapter2/depot.png"),
+	"signal": preload("res://art/chapter2/signal.png"),
 }
 const IRONWOOD_TITLES := {
 	"ironwood": "IRONWOOD ROAD  /  FREIGHT SIDING",
@@ -13,7 +13,19 @@ const IRONWOOD_TITLES := {
 	"signal": "SPLITRAIL DEPOT  /  SIGNAL GORGE",
 }
 const BRAMBLE = preload("res://art/bramble.png")
-const TWINS = preload("res://art/twins.png")
+const IRONWOOD_CAST = preload("res://art/chapter2/cast.png")
+const IRONWOOD_PROPS = preload("res://art/chapter2/props.png")
+const IRONWOOD_STORY = preload("res://scripts/ironwood_story.gd")
+const IRONWOOD_CAST_CELL := Vector2(56, 53)
+const IRONWOOD_PROP_CELL := Vector2(38, 34)
+const IRONWOOD_CRATE = preload("res://art/props/spritecook/crate_intact.png")
+const IRONWOOD_BARREL = preload("res://art/props/spritecook/barrel.png")
+const IRONWOOD_PROPS_ORDER := {
+	"bell": 0, "belt": 1, "valve": 2, "hook": 3, "winch": 4, "signal_box": 5, "plans": 6, "bench": 7,
+}
+const IRONWOOD_PORTRAITS := {
+	"SIR GORRIN": 9, "TROLL ON THE LEFT": 10, "TROLL ON THE RIGHT": 11,
+}
 const GORRIN = preload("res://art/gorrin.png")
 const ROAD_EXIT := Vector2(353, 115)
 const TRAM_BENCH := Vector2(78, 107)
@@ -54,6 +66,8 @@ var twins_state := "rest"
 var twins_time := 1.2
 var twins_target := Vector2.ZERO
 var twins_swing := 0
+var bell_ring_at := -10.0
+var bridge_lowered_at := -10.0
 
 func _ready() -> void:
 	super._ready()
@@ -64,6 +78,11 @@ func _input(event: InputEvent) -> void:
 		throw_hook()
 		return
 	super._input(event)
+
+func scene_lines(beat: String) -> Array:
+	if IRONWOOD_STORY.SCENES.has(beat):
+		return IRONWOOD_STORY.SCENES[beat]
+	return super.scene_lines(beat)
 
 func finish_chapter_one() -> void:
 	step = "ironwood_gate"
@@ -88,6 +107,8 @@ func _physics_process(delta: float) -> void:
 		"tram_parts":
 			if imp_hp > 0:
 				tick_imp(delta)
+			elif imp_state == "down":
+				imp_time = maxf(0.0, imp_time - delta)
 			if not valve_wheel and imp_state == "down" and ray.distance_to(imp) < 15:
 				valve_wheel = true
 				announce("Valve wheel recovered", "loot")
@@ -162,6 +183,7 @@ func use() -> void:
 			twins_time = 1.35
 			say_scene("twins_intro")
 		"toll_fight":
+			bell_ring_at = time
 			twins_state = "open"
 			twins_time = 2.65
 			twins_hits = 0
@@ -242,6 +264,7 @@ func throw_hook() -> void:
 	if step == "bridge" and aimed_at(WINCH, HOOK_RANGE, 0.76):
 		hook_end = WINCH
 		bridge_open = true
+		bridge_lowered_at = time
 		step = "read_plans"
 		announce("Bridge lowered", "clear")
 	elif step == "read_plans" and not far_loot_collected and aimed_at(FAR_LOOT, HOOK_RANGE, 0.76):
@@ -435,34 +458,63 @@ func draw_room_objects() -> void:
 		return
 	match room:
 		"ironwood":
-			draw_cart(TRAM_CART - Vector2(0, 36) if cart_pushed else TRAM_CART)
+			draw_ironwood_scenery(IRONWOOD_CRATE, Vector2(42, 73))
+			draw_ironwood_scenery(IRONWOOD_BARREL, Vector2(62, 72))
+			draw_ironwood_prop("bench", TRAM_BENCH, 1.0)
+			draw_chapter_prop(Art.CART, TRAM_CART - Vector2(0, 36) if cart_pushed else TRAM_CART, Vector2(55, 44))
+			draw_rail_air(0.5)
 			if step == "tram_parts" and not cart_pushed and aimed_at(TRAM_CART, 58.0, 0.62):
 				draw_action_hint(TRAM_CART, "V")
 			if cart_pushed and not belt:
-				draw_pickup(TRAM_CART, GOLD)
+				draw_ironwood_prop("belt", TRAM_CART, 0.92, true)
 			if imp_state == "down" and not valve_wheel:
-				draw_pickup(imp, MINT)
+				draw_ironwood_prop("valve", imp, 0.96, true)
 		"tram":
 			draw_tram_motion()
 		"depot":
+			draw_ironwood_scenery(IRONWOOD_CRATE, Vector2(27, 73))
+			draw_ironwood_scenery(IRONWOOD_BARREL, Vector2(355, 73))
 			draw_toll_bell()
 			if step == "toll_loot":
-				draw_pickup(twins, GOLD)
+				draw_ironwood_prop("hook", twins, 0.90, true)
 			if step == "leave_depot":
-				draw_door(SIGNAL_DOOR)
+				draw_chapter_prop(Art.DOOR, SIGNAL_DOOR - Vector2(0, 7), Vector2(45, 45))
 		"signal":
 			draw_signal()
 	draw_marker(target())
 
+func draw_ironwood_scenery(sprite: Texture2D, foot: Vector2) -> void:
+	draw_texture(sprite, (foot - Vector2(sprite.get_width() * 0.5, sprite.get_height())).round())
+
+func draw_ironwood_prop(prop: String, at: Vector2, scale_factor: float = 1.0, bob: bool = false, tilt: float = 0.0) -> void:
+	var index: int = IRONWOOD_PROPS_ORDER[prop]
+	var source := Rect2(Vector2(index % 4, floori(index / 4.0)) * IRONWOOD_PROP_CELL, IRONWOOD_PROP_CELL)
+	var offset := Vector2(0, roundf(2.0 * sin(time * 5.8))) if bob else Vector2.ZERO
+	var size := (IRONWOOD_PROP_CELL * scale_factor).round()
+	draw_set_transform((at + offset).round(), tilt)
+	draw_texture_rect_region(IRONWOOD_PROPS, Rect2((-size * 0.5).round(), size), source)
+	draw_set_transform(Vector2.ZERO)
+
 func draw_toll_bell() -> void:
-	box(Rect2(TOLL_BELL - Vector2(7, 5), Vector2(14, 10)), INK)
-	box(Rect2(TOLL_BELL - Vector2(5, 9), Vector2(10, 9)), Color("#b88157"))
-	box(Rect2(TOLL_BELL - Vector2(8, 2), Vector2(16, 3)), GOLD)
-	box(Rect2(TOLL_BELL - Vector2(1, -1), Vector2(3, 3)), CREAM)
+	var age := time - bell_ring_at
+	var rock := sin(age * 30.0) * (1.0 - age / 0.70) * 0.23 if age < 0.70 else 0.0
+	draw_ironwood_prop("bell", TOLL_BELL - Vector2(0, 7), 0.97, false, rock)
 	if step == "toll_fight" and twins_state == "tell":
 		draw_arc(TOLL_BELL, 12 + sin(time * 8) * 2.0, 0.0, TAU, 14, GOLD, 1.0)
+	if age < 0.72:
+		for ring in range(3):
+			var grow := clampf((age - ring * 0.12) / 0.48, 0.0, 1.0)
+			if grow > 0:
+				draw_arc(TOLL_BELL - Vector2(0, 6), 10 + 27 * grow, -2.86, -0.29, 12, Color(CREAM, 1.0 - grow), 1.0)
+
+func draw_rail_air(speed: float) -> void:
+	for i in range(14):
+		var x := fposmod(i * 81.0 - time * speed * (9.0 + (i % 3) * 3.0), 348.0) + 18.0
+		var y := float([70, 73, 176, 186][i % 4]) + sin(time + i) * 4.0
+		box(Rect2(Vector2(x, y).round(), Vector2(2 + i % 3, 1)), Color("#d69b5b80"))
 
 func draw_tram_motion() -> void:
+	draw_rail_air(11.0)
 	for i in range(16):
 		var x := fposmod(i * 61.0 - time * (112.0 + i % 3 * 19.0), 356.0) + 13.0
 		var y: int = [69, 74, 180, 188][i % 4]
@@ -473,26 +525,29 @@ func draw_tram_motion() -> void:
 		label_at(position - Vector2(8, 13), "!", 10, GOLD)
 
 func draw_signal() -> void:
+	for n in range(19):
+		var x := 168 + (n * 29) % 103
+		var y := fposmod(float(n * 43) + time * (7 + n % 4), 142) + 55
+		box(Rect2(Vector2(x, y).round(), Vector2(5 + n % 5, 1)), Color("#7fb7bf53"))
 	if bridge_open:
-		box(Rect2(159, 111, 123, 28), INK)
-		box(Rect2(160, 113, 121, 24), Color("#74554b"))
-		for x in range(161, 282, 7):
-			box(Rect2(x, 115, 1, 20), Color("#493943"))
-			box(Rect2(x + 1, 115, 1, 20), Color("#a67b61"))
-		box(Rect2(159, 111, 123, 2), GOLD)
-		box(Rect2(159, 137, 123, 2), GOLD)
+		for x in [173, 200, 227, 254, 273]:
+			draw_chapter_prop(Art.BRIDGE, Vector2(x, WINCH.y), Vector2(48, 52))
+		var age := time - bridge_lowered_at
+		for i in range(9):
+			var drift := age - i * 0.05
+			if drift > 0 and drift < 0.45:
+				var at := Vector2(162 + i * 14, 136 + fmod(i * 13.0, 7.0) + drift * 21.0)
+				box(Rect2(at.round(), Vector2(4 - floori(drift * 6.0), 2)), Color(MINT, (0.45 - drift) * 1.7))
 	else:
 		draw_line(Vector2(161, 112), Vector2(220, 114), Color("#70574d"), 2.0)
-		draw_pickup(WINCH, GOLD)
+		draw_ironwood_prop("winch", WINCH, 0.90, true)
 		draw_arc(WINCH, 8, 0, TAU, 12, GOLD, 1)
 		if aimed_at(WINCH, HOOK_RANGE, 0.76):
 			draw_action_hint(WINCH, "B")
 	if not far_loot_collected:
-		draw_pickup(FAR_LOOT, MINT)
+		draw_ironwood_prop("signal_box", FAR_LOOT, 0.87, true)
 	if step == "read_plans":
-		box(Rect2(PLANS - Vector2(5, 8), Vector2(11, 8)), INK)
-		box(Rect2(PLANS - Vector2(4, 7), Vector2(9, 6)), CREAM)
-		box(Rect2(PLANS - Vector2(2, 5), Vector2(4, 1)), Color("#a88268"))
+		draw_ironwood_prop("plans", PLANS - Vector2(0, 7), 0.88, true)
 
 func draw_action_hint(location: Vector2, key: String) -> void:
 	box(Rect2(location - Vector2(7, 27), Vector2(15, 12)), INK)
@@ -512,8 +567,9 @@ func draw_cast() -> void:
 		cast.append([Vector2(63, 102), "brakka"])
 	elif step in ["forge_hook", "leave_depot"]:
 		cast.append([Vector2(40, 143), "brakka"])
-	if step in ["tram_parts", "ride_tram"] and imp_hp > 0 and imp_state != "boarding":
-		cast.append([imp, "imp"])
+	if step in ["tram_parts", "ride_tram"] and imp_state != "boarding":
+		if imp_hp > 0 or (imp_state == "down" and imp_time > 0.0):
+			cast.append([imp, "imp"])
 	if room == "depot" and step in ["toll_intro", "toll_fight"]:
 		cast.append([twins, "twins"])
 	if step in ["gorrin", "ironwood_clear"]:
@@ -523,17 +579,21 @@ func draw_cast() -> void:
 		match actor[1]:
 			"ray": draw_ray()
 			"brakka": draw_actor(BRAKKA, actor[0], false)
-			"gorrin": draw_actor(GORRIN, KNIGHT, ray.x < KNIGHT.x)
+			"gorrin":
+				draw_cast_frame(IRONWOOD_CAST, IRONWOOD_CAST_CELL, Vector2i(0, 2), KNIGHT, ray.x < KNIGHT.x, Color.WHITE, 18.0)
 			"imp":
-				var tint := Color("#ffd2a3") if imp_state == "tell" and int(time * 18) % 2 == 0 else Color.WHITE
-				draw_actor(BRAMBLE, imp, ray.x < imp.x, tint, 1.25)
+				var tint := Color("#ffc78d") if imp_state == "tell" and int(time * 18) % 2 == 0 else Color.WHITE
+				var pose := ironwood_imp_frame(imp_state)
+				var dot := floorf(sin(time * 14.0) * 1.5) if imp_state == "idle" else 0.0
+				draw_cast_frame(IRONWOOD_CAST, IRONWOOD_CAST_CELL, Vector2i(pose, 0), imp + Vector2(0, dot), ray.x < imp.x, tint, 16.0)
 				if imp_state == "tell":
-					label_at(imp - Vector2(2, 21), "!", 9, GOLD)
+					label_at(imp - Vector2(2, 25), "!", 9, GOLD)
 			"twins":
 				var tint := Color("#ffd2aa") if twins_state == "tell" and int(time * 18) % 2 == 0 else Color.WHITE
-				draw_actor(TWINS, twins, false, tint, 2.0)
+				var pose := ironwood_twins_frame(twins_state)
+				draw_cast_frame(IRONWOOD_CAST, IRONWOOD_CAST_CELL, Vector2i(pose, 1), twins, false, tint, 35.0)
 				if twins_state == "open":
-					label_at(twins - Vector2(16, 42), "OPEN!", 9, GOLD)
+					label_at(twins - Vector2(16, 46), "OPEN!", 9, GOLD)
 	draw_hook_line()
 
 func draw_hook_line() -> void:
@@ -541,3 +601,29 @@ func draw_hook_line() -> void:
 		var visible_end := hook_start.lerp(hook_end, minf(1.0, (0.32 - hook_time) * 15.0))
 		draw_line(hook_start.round(), visible_end.round(), MINT, 2.0)
 		draw_arc(visible_end, 4, 0.0, 4.8, 8, GOLD, 2.0)
+
+func ironwood_imp_frame(state: String) -> int:
+	match state:
+		"tell": return 1
+		"dash": return 2
+		"down": return 3
+		_: return 0
+
+func ironwood_twins_frame(state: String) -> int:
+	match state:
+		"tell": return 1
+		"swing": return 2
+		"open": return 3
+		_: return 0
+
+func draw_dialogue() -> void:
+	super.draw_dialogue()
+	if dialogue.is_empty():
+		return
+	var speaker: String = dialogue.front()[0]
+	if not IRONWOOD_PORTRAITS.has(speaker):
+		return
+	var index: int = IRONWOOD_PORTRAITS[speaker]
+	var start := Vector2(index % 4, floori(index / 4.0)) * IRONWOOD_CAST_CELL
+	box(Rect2(17, 153, 34, 34), Color("#423447"))
+	draw_texture_rect_region(IRONWOOD_CAST, Rect2(17, 153, 34, 34), Rect2(start, IRONWOOD_CAST_CELL))

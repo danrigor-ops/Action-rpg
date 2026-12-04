@@ -1,11 +1,56 @@
 extends "res://scripts/ledger_vault.gd"
 
 const FLINT_ART := {
-	"flint_intake": preload("res://art/flint_intake.png"),
-	"flint_court": preload("res://art/flint_court.png"),
-	"flint_rampart": preload("res://art/flint_rampart.png"),
+	"flint_intake": preload("res://art/chapter5/flint_intake.png"),
+	"flint_court": preload("res://art/chapter5/flint_court.png"),
+	"flint_rampart": preload("res://art/chapter5/flint_rampart.png"),
 }
-const CRUMBS = preload("res://art/sir_crumbs.png")
+const CRUMBS_ATLAS = preload("res://art/chapter5/crumbs.png")
+const CRUMBS_CELL := Vector2i(80, 64)
+const FLINT_PROPS = preload("res://art/chapter5/props.png")
+const FLINT_PROP_CELL := Vector2(36, 32)
+const FLINT_GORRIN = preload("res://art/chapter5/gorrin.png")
+const FLINT_CRATE = preload("res://art/props/spritecook/crate_intact.png")
+const FLINT_BARREL = preload("res://art/props/spritecook/barrel.png")
+const FLINT_STORY := {
+	"flint_arrival": [
+		["DAMA", "Put the regulator in that open socket, Ray. A steady needle means it will hold."],
+		["RAY", "What's the second needle for?"],
+		["DAMA", "It announces the first needle to management."],
+		["DAMA", "Hold G to anchor in the flow. Then press E at the sluice. The first district is waiting."],
+		["SIR GORRIN", "I'll see to the other guards. The captain won't so much as sneeze before breakfast."],
+		["RAY", "You have a captain who waits for toast?"],
+		["SIR GORRIN", "We have a captain who can put you on report for calling it toast."],
+	],
+	"crumbs_intro": [
+		["SIR CRUMBS", "Halt! You face Sir Crumbs, Captain of the Morning Watch. No one passes until I've been relieved."],
+		["RAY", "Who are we waiting for?"],
+		["SIR CRUMBS", "Two rounds of toast. Lightly buttered. You may address the second slice as Corporal."],
+		["RAY", "We've opened the sluice. People are waiting for drinking water."],
+		["SIR CRUMBS", "Then I'm going to need tea as well."],
+		["BRAKKA", "The launcher is by your left boot. When his shadow stops, press E to send breakfast."],
+		["BRAKKA", "That's when his wings are tucked in. Get a swing in while he's eating."],
+	],
+	"feather_fitted": [
+		["BRAKKA", "He left a pinion feather and a written request for jam. I can work with the feather."],
+		["RAY", "Can you work with 'a stern marmalade'?"],
+		["BRAKKA", "I can work with anything if you stop reading it aloud."],
+		["BRAKKA", "Get to the east rampart. Face the switch, dodge with X, then swing with Z before your step is over."],
+	],
+	"second_window": [
+		["DAMA", "Listen. That's the first district's pipes filling. It sounds like a kettle in every kitchen."],
+		["RAY", "That's Uncle's repair counter. The water's halfway up his clock."],
+		["KING VARRUK", "One district is not six more. I ordered the intake reopened. Bring the cassette and I can send you home."],
+		["RAY", "It doesn't count as sending me home if you flood it first."],
+		["KING VARRUK", "My engineers offered me a plan that took twenty years. Try explaining twenty years to someone with an empty cup."],
+		["BRAKKA", "The regulator is already filling the reservoir faster. Go down to the first district. Ask anyone holding a kettle."],
+		["DAMA", "We can close the intake without leaving the city dry. First, we have to reach the tower."],
+		["RAY", "Then that's where we take the cassette. Not to him."],
+	],
+	"crumbs_retry": [
+		["BRAKKA", "Wait by the launcher until his shadow settles. What deflects a knight? An official breakfast."],
+	],
+}
 const FITTING := Vector2(102, 101)
 const FLINT_GATE := Vector2(235, 132)
 const FLINT_COURT_DOOR := Vector2(350, 164)
@@ -29,6 +74,11 @@ var feather := false
 var feather_spring := false
 var spring_window := 0.0
 var rampart_open := false
+
+func scene_lines(beat: String) -> Array:
+	if FLINT_STORY.has(beat):
+		return FLINT_STORY[beat]
+	return super.scene_lines(beat)
 
 func equip_vault_fittings() -> void:
 	forged = true
@@ -258,26 +308,32 @@ func draw_room_objects() -> void:
 		return
 	match room:
 		"flint_intake":
-			draw_pickup(FITTING, MINT if regulator_fitted else GOLD)
-			draw_pickup(FLINT_GATE, MINT if keep_gate_open else GOLD)
-			if not keep_gate_open:
-				for index in range(18):
-					var x := 14.0 + fposmod(index * 37.0 - time * 100.0, 345.0)
-					box(Rect2(roundf(x), 111 + index % 4 * 8, 10, 1), MINT)
-			else:
+			draw_intake_flow()
+			draw_flint_prop(2, FITTING - Vector2(0, 9), Color.WHITE if regulator_fitted else Color("#997988"))
+			draw_chapter_prop(Art.VALVE, FLINT_GATE - Vector2(0, 12), Vector2(48, 48), MINT if keep_gate_open else Color.WHITE)
+			if keep_gate_open:
 				draw_door(FLINT_COURT_DOOR)
 		"flint_court":
-			box(Rect2(LAUNCHER - Vector2(9, 9), Vector2(18, 13)), Color("#ad7159"))
+			draw_flint_decor(FLINT_CRATE, Vector2(38, 67))
+			draw_flint_decor(FLINT_BARREL, Vector2(345, 68))
+			draw_flint_prop(0, LAUNCHER - Vector2(0, 9))
 			if step == "crumbs_fight" and crumbs_state in ["tell", "dive"]:
-				draw_arc(dive_target, 29.0, 0.0, TAU, 20, EMBER, 2.0)
+				var warmup := 1.0 - clampf(crumbs_time / 1.55, 0.0, 1.0)
+				draw_arc(dive_target, 29.0, 0.0, TAU, 24, EMBER, 2.0)
+				draw_arc(dive_target, lerpf(22.0, 29.0, warmup), time * 3.0, time * 3.0 + 3.4, 20, GOLD, 1.0)
+				draw_flint_prop(1, LAUNCHER - Vector2(0, 19 + roundf(sin(time * 8.0) * 2.0)))
 			if step == "crumbs_fight" and crumbs_state == "bait":
-				var toast := LAUNCHER.lerp(TOAST_SPOT, 1.0 - crumbs_time / 0.35)
-				box(Rect2(toast.round() - Vector2(3, 8), Vector2(6, 5)), GOLD)
-			if step == "feather_loot": draw_pickup(TOAST_SPOT, GOLD)
+				var flight := clampf(1.0 - crumbs_time / 0.35, 0.0, 1.0)
+				var toast := LAUNCHER.lerp(TOAST_SPOT, flight) - Vector2(0, 10.0 + 16.0 * sin(PI * flight))
+				draw_flint_prop(1, toast.round())
+			if step == "feather_loot":
+				draw_flint_prop(3, TOAST_SPOT - Vector2(0, 8 + roundf(sin(time * 6.0) * 2.0)))
 			if step == "enter_rampart": draw_door(RAMPART_DOOR)
 		"flint_rampart":
 			draw_crossing(162, 237, SPRING_SWITCH, rampart_open)
 			if rampart_open:
+				for plank in range(5):
+					draw_chapter_prop(Art.BRIDGE, Vector2(170 + plank * 15, 124), Vector2(43, 48))
 				draw_door(FLINT_WINDOW)
 			elif ray.distance_to(SPRING_SWITCH) <= 68.0:
 				draw_action_hint(SPRING_SWITCH, "X Z")
@@ -289,15 +345,86 @@ func draw_cast() -> void:
 		return
 	match room:
 		"flint_intake":
-			draw_actor(DAMA, Vector2(100, 93), false)
+			draw_dama_actor(Vector2(100, 93), false)
 		"flint_court":
-			if step in ["crumbs_intro", "crumbs_fight"]:
+			if step in ["crumbs_intro", "crumbs_fight", "feather_loot"]:
 				var at := PERCH
-				if crumbs_state == "landed": at = TOAST_SPOT
-				elif crumbs_state == "dive": at = dive_target
-				draw_actor(CRUMBS, at, false, Color.WHITE, 2.0)
+				if crumbs_state == "landed" or step == "feather_loot":
+					at = TOAST_SPOT
+				elif crumbs_state == "dive":
+					var dive := smoothstep(0.0, 1.0, 1.0 - crumbs_time / 0.27)
+					at = PERCH.lerp(dive_target, dive)
+				elif crumbs_state == "bait":
+					var bait := smoothstep(0.0, 1.0, 1.0 - crumbs_time / 0.35)
+					at = PERCH.lerp(TOAST_SPOT, bait)
+				draw_crumbs(at, crumbs_pose())
 			if step in ["craft_feather", "enter_rampart"]:
 				draw_actor(BRAKKA, FEATHER_BENCH - Vector2(8, 6), false)
 	draw_ray()
 	if anchored():
 		draw_arc(ray.round(), 10.0, 0, PI, 10, MINT, 1.0)
+
+func crumbs_pose() -> int:
+	if step == "feather_loot" or crumbs_state == "landed":
+		return 3
+	match crumbs_state:
+		"tell": return 1
+		"dive", "bait": return 2
+	return 0
+
+func draw_crumbs(at: Vector2, pose: int) -> void:
+	var foot := at.round()
+	draw_ellipse_pixels(foot + Vector2(0, 1))
+	var bob := 0.0
+	if pose == 0 or pose == 1:
+		bob = roundf(sin(time * (9.0 if pose == 1 else 3.0)))
+	elif pose == 3 and step == "crumbs_fight":
+		bob = roundf(sin(time * 15.0))
+	var size := Vector2(CRUMBS_CELL)
+	var destination := foot - Vector2(size.x * 0.5, size.y - 3.0) + Vector2(0, bob)
+	draw_texture_rect_region(CRUMBS_ATLAS, Rect2(destination, size),
+		Rect2(Vector2(float(pose) * size.x, 0.0), size), Color.WHITE, false, true)
+	if pose == 3 and step == "crumbs_fight":
+		for index in range(6):
+			var progress := fposmod(time * 2.1 + float(index) * 0.23, 1.0)
+			var crumb := foot + Vector2(-17.0 - progress * (5.0 + index), -4.0 - sin(progress * PI) * (3.0 + index))
+			box(Rect2(crumb.round(), Vector2(2, 1)), Color(GOLD, 0.95 - progress * 0.80))
+
+func draw_ellipse_pixels(at: Vector2) -> void:
+	box(Rect2(at - Vector2(18, 1), Vector2(36, 3)), Color("#211a2d88"))
+	box(Rect2(at - Vector2(12, 3), Vector2(24, 7)), Color("#211a2d77"))
+
+func draw_flint_decor(texture: Texture2D, foot: Vector2) -> void:
+	var size := texture.get_size()
+	draw_texture(texture, (foot - Vector2(size.x * 0.5, size.y - 1)).round())
+
+func draw_flint_prop(index: int, center: Vector2, shade: Color = Color.WHITE) -> void:
+	draw_texture_rect_region(FLINT_PROPS,
+		Rect2((center - FLINT_PROP_CELL / 2.0).round(), FLINT_PROP_CELL),
+		Rect2(Vector2(index * FLINT_PROP_CELL.x, 0.0), FLINT_PROP_CELL), shade, false, true)
+
+func draw_intake_flow() -> void:
+	for index in range(22):
+		var speed := 43.0 if keep_gate_open else -100.0
+		var x := 14.0 + fposmod(index * 37.0 + time * speed, 352.0)
+		var y := 111 + (index * 7) % 34
+		var width := 4 + index % 8
+		var tint := Color("#a3eacf88") if keep_gate_open else Color("#81c5c77a")
+		box(Rect2(roundf(x), y, width, 1), tint)
+		if index % 5 == 0:
+			box(Rect2(roundf(x + 3.0), y + 1, 2, 1), tint)
+	if regulator_fitted:
+		var lamp := Color("#a6edd7") if int(time * 3.0) % 4 != 0 else Color("#416a66")
+		box(Rect2(FITTING - Vector2(3, 16), Vector2(4, 2)), lamp)
+
+func draw_story_actor() -> void:
+	if chapter_five and room == "flint_intake":
+		draw_actor(FLINT_GORRIN, Vector2(279, 103), true)
+		return
+	super.draw_story_actor()
+
+func draw_dialogue() -> void:
+	super.draw_dialogue()
+	if room == "flint_court" and not dialogue.is_empty() and dialogue.front()[0] == "SIR CRUMBS":
+		box(Rect2(18, 154, 32, 30), Color("#423447"))
+		draw_texture_rect_region(CRUMBS_ATLAS, Rect2(20, 156, 28, 27), Rect2(20, 9, 40, 38))

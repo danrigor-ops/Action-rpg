@@ -1,6 +1,7 @@
 extends Node2D
 
 const Tone = preload("res://scripts/tone.gd")
+const StoryInterlude = preload("res://scripts/story_interlude.gd")
 const TapeTransfer = preload("res://scripts/tape_transfer.gd")
 const TAPE_LANDING := Vector2(136, 144)
 const STORY = preload("res://scripts/story.gd")
@@ -10,6 +11,12 @@ const HERO_COMBAT = preload("res://art/cast/ray_combat.png")
 const HERO_CELL := Vector2(40, 32)
 const CHAPTER_ONE_PROPS = preload("res://art/chapter1/props.png")
 const CHAPTER_ONE_PEOPLE = preload("res://art/chapter1/people.png")
+const VARRUK_PORTRAIT = preload("res://art/chapter6/varruk_portrait.png")
+const LATE_PORTRAITS = preload("res://art/story/late_portraits.png")
+const LATE_FACE_INDEX := {
+	"SIR GORRIN": 0, "TROLL ON THE LEFT": 1, "TROLL ON THE RIGHT": 2,
+	"WELL KRAKEN": 4, "AUDITOR WYRM": 5, "SIR CRUMBS": 6, "MINUTE MOTH": 7,
+}
 enum Art {
 	TAPE, CLOCK, FRAGMENT, IRON, CART, VALVE, FAN, HATCH,
 	RECORDER, PLATE, KEY, PRESSURE_TOOL, HINGE, SCRAP, BLADDER, LUNCH_TIN,
@@ -75,8 +82,8 @@ const STORY_PORTRAITS := {
 	"AUDITOR WYRM": preload("res://art/auditor_wyrm.png"), "SIR CRUMBS": preload("res://art/sir_crumbs.png"),
 }
 const STORY_VIEWS := {
-	"first_window": preload("res://art/shop_intake_window.png"),
-	"second_window": preload("res://art/shop_rampart_window.png"),
+	"first_window": preload("res://art/story/flooded_shop.png"),
+	"second_window": preload("res://art/story/flooded_shop_later.png"),
 }
 const CHAPTER_CARDS := {
 	"closing_time": "PROLOGUE  /  CLOSING TIME",
@@ -154,6 +161,8 @@ var dialogue: Array = []
 var story_scene := ""
 var story_page_count := 0
 var tape_transfer: TapeTransfer
+var story_interlude: StoryInterlude
+var interludes_seen: Dictionary = {}
 var title_screen := true
 var paused := false
 var complete := false
@@ -196,6 +205,9 @@ func bind_key(action: StringName, first: Key, second: Key = KEY_NONE) -> void:
 		InputMap.action_add_event(action, event)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(story_interlude):
+		story_interlude.handle_input(event)
+		return
 	if is_instance_valid(tape_transfer):
 		tape_transfer.handle_input(event)
 		return
@@ -221,7 +233,7 @@ func _physics_process(delta: float) -> void:
 	if title_screen:
 		time += delta
 		return
-	if paused or complete or not dialogue.is_empty() or is_instance_valid(tape_transfer):
+	if paused or complete or not dialogue.is_empty() or is_instance_valid(tape_transfer) or is_instance_valid(story_interlude):
 		return
 	time += delta
 	attack_time = maxf(0, attack_time - delta)
@@ -298,14 +310,40 @@ func enter(next: String, spawn: Vector2) -> void:
 	steam_time = 0.0
 	details_time = 0.0
 
+func scene_lines(beat: String) -> Array:
+	return STORY.SCENES[beat]
+
 func say_scene(beat: String) -> void:
 	story_scene = beat
 	dialogue.clear()
-	for turn in STORY.SCENES[beat]:
+	for turn in scene_lines(beat):
 		var wrapped := wrap_story_line(turn[1])
 		for i in range(0, wrapped.size(), 2):
 			dialogue.append([turn[0], wrapped.slice(i, i + 2)])
 	story_page_count = dialogue.size()
+	if StoryInterlude.CHAPTER_BEATS.has(beat) and not interludes_seen.has(beat):
+		start_story_interlude(beat)
+	else:
+		tone.play("interact")
+
+func start_story_interlude(beat: String) -> void:
+	if is_instance_valid(story_interlude):
+		return
+	interludes_seen[beat] = true
+	story_interlude = StoryInterlude.new()
+	story_interlude.shot = StoryInterlude.CHAPTER_BEATS[beat]
+	story_interlude.backdrop = room_background()
+	story_interlude.player_at = ray
+	story_interlude.facing = ray_direction_index()
+	story_interlude.apply_subject(beat)
+	story_interlude.finished.connect(end_story_interlude, CONNECT_ONE_SHOT)
+	story_interlude.emphasis.connect(tone.play)
+	add_child(story_interlude)
+
+func end_story_interlude() -> void:
+	story_interlude.hide()
+	story_interlude.queue_free()
+	story_interlude = null
 	tone.play("interact")
 
 func wrap_story_line(text: String) -> PackedStringArray:
@@ -690,7 +728,7 @@ func chapter_one_art() -> bool:
 	return BACKGROUNDS.has(room)
 
 func chapter_one_portrait(speaker: String) -> int:
-	return int(CHAPTER_ONE_PORTRAITS.get(speaker, -1)) if chapter_one_art() else -1
+	return int(CHAPTER_ONE_PORTRAITS.get(speaker, -1))
 
 func draw_chapter_prop(id: int, at: Vector2, size: Vector2 = Vector2(48, 48), tint: Color = Color.WHITE) -> void:
 	var cell := Rect2(Vector2(float(id % 4), floorf(float(id) / 4.0)) * 48, Vector2(48, 48))
@@ -771,27 +809,10 @@ func draw_barrier(x: float, y1: float, y2: float) -> void:
 			draw_chapter_prop(Art.POST, Vector2(x, y))
 
 func draw_door(point: Vector2) -> void:
-	if chapter_one_art():
-		draw_chapter_prop(Art.DOOR, point - Vector2(0, 7), Vector2(45, 45))
-		return
-	box(Rect2(point - Vector2(9, 15), Vector2(18, 20)), INK)
-	box(Rect2(point - Vector2(7, 13), Vector2(14, 17)), Color("#506c64"))
-	box(Rect2(point - Vector2(5, 11), Vector2(10, 15)), Color("#293939"))
-	box(Rect2(point + Vector2(4, -5), Vector2(2, 2)), GOLD)
+	draw_chapter_prop(Art.DOOR, point - Vector2(0, 7), Vector2(45, 45))
 
 func draw_cart(point: Vector2) -> void:
-	if chapter_one_art():
-		draw_chapter_prop(Art.CART, point - Vector2(0, 1), Vector2(57, 44))
-		return
-	var anchor := point.round()
-	box(Rect2(anchor - Vector2(16, 10), Vector2(32, 19)), INK)
-	box(Rect2(anchor - Vector2(14, 8), Vector2(28, 13)), Color("#995744"))
-	box(Rect2(anchor - Vector2(13, 7), Vector2(26, 3)), Color("#d09258"))
-	for x in [-12, -4, 4, 12]:
-		box(Rect2(anchor + Vector2(x, -4), Vector2(2, 8)), Color("#5d3e43"))
-	for x in [-12, 7]:
-		box(Rect2(anchor + Vector2(x, 5), Vector2(6, 6)), INK)
-		box(Rect2(anchor + Vector2(x + 1, 6), Vector2(3, 3)), GOLD)
+	draw_chapter_prop(Art.CART, point - Vector2(0, 1), Vector2(57, 44))
 
 func draw_pickup(point: Vector2, color: Color) -> void:
 	var p := (point + Vector2(0, sin(time * 6.0) * 2.0)).round()
@@ -1083,9 +1104,13 @@ func draw_dialogue() -> void:
 	var page: Array = dialogue.front()
 	var speaker: String = page[0]
 	var custom_portrait := chapter_one_portrait(speaker)
-	var portrait: Texture2D = STORY_PORTRAITS.get(speaker)
+	var late_index := int(LATE_FACE_INDEX.get(speaker, -1))
+	var portrait: Texture2D = VARRUK_PORTRAIT if speaker == "KING VARRUK" else STORY_PORTRAITS.get(speaker)
 	if custom_portrait >= 0:
 		draw_chapter_person(custom_portrait, Vector2(16, 152))
+	elif late_index >= 0:
+		var src := Vector2(late_index % 4, floorf(late_index / 4.0)) * 36
+		draw_texture_rect_region(LATE_PORTRAITS, Rect2(16, 152, 36, 36), Rect2(src, Vector2(36, 36)))
 	elif portrait:
 		var size := portrait.get_size()
 		size *= minf(28.0 / size.x, 29.0 / size.y)

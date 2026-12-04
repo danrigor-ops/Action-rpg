@@ -30,9 +30,11 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | Esc | Pause or resume |
 | P | Toggle music (sound effects stay on) |
 
-Follow the markers for main interactions. Playing the unlabelled cassette triggers the tape-to-lift cutscene. Press **Esc** or **Space**, or click **Skip**, to jump straight to the lift dialogue. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
+Follow the markers for main interactions. Key discoveries in Chapters 2–6 have short pixel-art cutscenes that you can skip with **Esc**, **Space**, or the on-screen **Skip** button. The dialogue remains after a skip. Playing the unlabelled cassette triggers the tape-to-lift cutscene. Press **Esc** or **Space**, or click **Skip**, to jump straight to the lift dialogue. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
 
 ## Chapters included
+
+Grimhollow plays its absurdity straight: trolls charge for hearing the toll, a dragon auctions a water system, and a siege captain cannot stand cold toast. Ray and Brakka’s search for Dama, and Ray’s choice about getting home, are still the heart of the story.
 
 **1. A Stranger in the Furnace.** In Melaka, test the customer’s repair, set Uncle’s clock, then listen to the unlabelled cassette. After the lift, help Brakka recover a recording before preparing to enter the furnace. Explore Cinder Ward's market, workshop, and collapsed stair. The Furnace Works has a central hall with Stores, Cooling Gallery, Tool Cage, Salvage Gantry, and Bulkhead branches. Find the tool-cage key in Stores, stop the cooling fan by pushing its trolley onto the plate, and defeat the armoured kettle keeper to borrow the pressure tool. A parry or a dodged lunge exposes its belly. Unbolt the service hatch to connect the tool wing back to Cooling. Steam frees the return wheel and the bulkhead trolley. Both lines must be pressurized to reach the Boiler Basilisk.
 
@@ -65,6 +67,7 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scripts/title_menu.gd` draws the title screen and handles menu navigation.
 - `scripts/opening_intro.gd` draws the skippable three-shot opening at the native game resolution.
 - `scripts/tape_transfer.gd` draws Ray’s cassette-to-lift teleport with native pixel effects and controlled input handoff.
+- `scripts/story_interlude.gd` draws the later chapters’ story scenes; each chapter supplies its own dialogue and keeps its quest triggers.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
 - `scripts/retro_music.gd` mixes the original retro soundtrack. See `audio/music/README.md` for the track list and editable synthesizer.

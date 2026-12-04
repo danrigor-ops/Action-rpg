@@ -5,14 +5,22 @@ const RetroMusic = preload("res://scripts/retro_music.gd")
 const OpeningIntro = preload("res://scripts/opening_intro.gd")
 const TITLE_SHORTCUTS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 
+const SIDE_B_STORY = preload("res://scripts/chapter6_story.gd")
 const TOWER_ART := {
-	"clock_approach": preload("res://art/clock_approach.png"),
-	"clock_chamber": preload("res://art/clock_chamber.png"),
-	"clutch_room": preload("res://art/clutch_room.png"),
+	"clock_approach": preload("res://art/chapter6/clock_approach.png"),
+	"clock_chamber": preload("res://art/chapter6/clock_chamber.png"),
+	"clutch_room": preload("res://art/chapter6/clutch_room.png"),
 	"return_shop": preload("res://art/shop.png"),
-	"ratchet_annex": preload("res://art/clock_approach.png"),
+	"ratchet_annex": preload("res://art/chapter6/ratchet_annex.png"),
 }
-const MOTH = preload("res://art/minute_moth.png")
+const MOTH_FRAMES = preload("res://art/chapter6/minute_moth.png")
+const MOTH_CELL := Vector2(56, 44)
+const VARRUK_FRAMES = preload("res://art/chapter6/varruk_cast.png")
+const VARRUK_CELL := Vector2(40, 40)
+const TOWER_BARREL = preload("res://art/props/spritecook/barrel.png")
+const TOWER_TORCH = preload("res://art/props/spritecook/torch_stand.png")
+const ANNEX_CHEST = preload("res://art/props/spritecook/chest_closed.png")
+const ANNEX_CHEST_OPEN = preload("res://art/props/spritecook/chest_open.png")
 const TOWER_DOOR := Vector2(350, 124)
 const MOTH_INTRO := Vector2(66, 140)
 const CLOCK_PADS: Array[Vector2] = [Vector2(99, 108), Vector2(282, 110), Vector2(190, 116)]
@@ -130,6 +138,11 @@ func start_selected_chapter(chapter: int) -> void:
 		6:
 			feather_spring = true
 			start_side_b()
+
+func scene_lines(beat: String) -> Array:
+	if SIDE_B_STORY.SCENES.has(beat):
+		return SIDE_B_STORY.SCENES[beat]
+	return super.scene_lines(beat)
 
 func finish_chapter_five() -> void:
 	start_side_b()
@@ -408,60 +421,184 @@ func draw_room_objects() -> void:
 	match room:
 		"clock_approach":
 			if past:
-				draw_crossing(152, 260, Vector2(213, 123), true)
-			else:
-				for x in [164, 232]:
-					box(Rect2(x, 113, 17, 20), Color("#aa89a7"))
-			draw_door(TOWER_DOOR)
+				draw_tower_bridge(false)
+			draw_cog(Vector2(206, 66), 14.0, time if not past else -time)
+			draw_tower_door(TOWER_DOOR)
+			draw_tower_prop(TOWER_TORCH, Vector2(25, 63))
+			draw_tower_prop(TOWER_TORCH, Vector2(326, 63))
 		"clock_chamber":
 			draw_clock_chamber()
 		"clutch_room":
 			draw_clutch()
 		"return_shop":
 			draw_tape(Vector2(306, 82))
+			draw_story_clock(Vector2(176, 82))
+			if step == "end_tape":
+				draw_tape_light(Vector2(307, 79))
 		"ratchet_annex":
 			if annex_bridge:
-				draw_crossing(152, 260, Vector2(194, 123), true)
+				draw_tower_bridge(true)
 			else:
 				draw_line(Vector2(182, 140), Vector2(208, 99), GOLD, 5.0)
 				if charge_time > 0.0:
 					box(Rect2(172, 139, minf(44.0, charge_time * 98.0), 3), CLOCK_COLOR)
-			if step == "annex_cache":
-				draw_pickup(ANNEX_CACHE, GOLD)
+			if step in ["annex_cache", "annex_complete"]:
+				draw_tower_prop(ANNEX_CHEST_OPEN if step == "annex_complete" else ANNEX_CHEST, ANNEX_CACHE + Vector2(0, -5))
+			draw_tower_prop(TOWER_BARREL, Vector2(114, 64))
+			draw_tower_prop(TOWER_TORCH, Vector2(307, 69))
+	if past and room in ["clock_approach", "clock_chamber", "clutch_room"]:
+		draw_earlier_tower()
 	draw_marker(target())
 
 func draw_clock_chamber() -> void:
 	if step == "moth_fight":
 		if moth_state in ["tell", "hit"]:
-			var color := EMBER if moth_state == "hit" else CLOCK_COLOR
-			draw_arc(moth_shadow, 29.0, 0.0, TAU, 20, color, 2.0)
-			draw_arc(moth_shadow, 19, 0.0, TAU, 16, color, 1.0)
+			draw_moth_shadow()
+		for i in CLOCK_PADS.size():
+			var pad := CLOCK_PADS[i]
+			var highlight := pad == moth_perch()
+			draw_rect(Rect2(pad - Vector2(13, 4), Vector2(26, 8)), Color("#6dabaa") if highlight else Color("#5d4b74"), false)
+			for j in range(1, 4):
+				box(Rect2(pad + Vector2(-9 + j * 4, -1), Vector2(2, 2)), MINT if highlight else Color("#806594"))
 		if moth_state == "open":
 			label_at(moth_perch() + Vector2(-15, 13), "EARLIER" if moth_in_past() else "PRESENT", 8, CLOCK_COLOR)
 	elif step == "cocoon_pickup":
 		draw_pickup(moth_perch(), CLOCK_COLOR)
 	elif step == "clutch_access":
-		draw_door(CLUTCH_DOOR)
+		draw_tower_door(CLUTCH_DOOR)
+
+func draw_tower_prop(texture: Texture2D, foot: Vector2) -> void:
+	var size := texture.get_size()
+	draw_texture(texture, (foot - Vector2(size.x * 0.5, size.y - 1)).round())
+
+func draw_tower_door(at: Vector2) -> void:
+	box(Rect2(at - Vector2(12, 23), Vector2(24, 25)), Color("#37283f"))
+	box(Rect2(at - Vector2(9, 22), Vector2(18, 2)), Color("#d09469"))
+	box(Rect2(at - Vector2(8, 19), Vector2(16, 21)), Color("#806277"))
+	box(Rect2(at - Vector2(6, 17), Vector2(12, 17)), Color("#392844"))
+	box(Rect2(at + Vector2(3, -8), Vector2(2, 3)), GOLD)
+	box(Rect2(at + Vector2(-11, 1), Vector2(22, 2)), Color("#b87b62"))
+
+func draw_tower_bridge(annex: bool) -> void:
+	var brass := Color("#c48965") if annex else Color("#e2b583")
+	box(Rect2(151, 109, 110, 28), Color("#2f2439"))
+	box(Rect2(152, 111, 109, 24), Color("#7e6178"))
+	for x in range(153, 260, 9):
+		box(Rect2(x, 112, 1, 22), Color("#49354d"))
+		box(Rect2(x + 3, 114, 2, 1), brass)
+		box(Rect2(x + 3, 131, 2, 1), brass)
+	for y in [109, 135]:
+		box(Rect2(152, y, 109, 2), brass)
+
+func draw_cog(at: Vector2, radius: float, motion: float) -> void:
+	draw_arc(at, radius - 4.0, 0, TAU, 18, Color("#49354b"), 6.0)
+	draw_arc(at, radius - 5.0, 0, TAU, 18, Color("#947082"), 2.0)
+	for i in range(8):
+		var vector := Vector2.from_angle(i * TAU / 8.0 + floorf(motion * 8.0) / 16.0)
+		box(Rect2((at + vector * radius).round() - Vector2(2, 2), Vector2(4, 4)), Color("#b47d68"))
+	box(Rect2(at.round() - Vector2(2, 2), Vector2(4, 4)), GOLD)
+
+func draw_earlier_tower() -> void:
+	box(Rect2(0, 29, 384, 170), Color("#6c9dba14"))
+	for i in range(15):
+		var x := fposmod(i * 79.0, 373.0) + 5.0
+		var y := 190.0 - fposmod(i * 19.0 + time * (8.0 + i % 4), 149.0)
+		var alpha := 0.28 + 0.14 * sin(time * 5.0 + i)
+		box(Rect2(Vector2(x, y).round(), Vector2(1 + i % 3, 1)), Color(MINT, alpha))
+	if walkman_cd > 0.23:
+		var y := 196.0 - 168.0 * clampf((0.38 - walkman_cd) / 0.15, 0.0, 1.0)
+		box(Rect2(0, y, 384, 2), Color(MINT, 0.42))
+
+func draw_moth_shadow() -> void:
+	var amber := moth_state == "hit"
+	var color := EMBER if amber else CLOCK_COLOR
+	var phase := clampf(moth_time / 1.10, 0.0, 1.0)
+	draw_circle(moth_shadow, 29.0, Color(color, 0.23 if amber else 0.10))
+	draw_arc(moth_shadow, 29.0, 0.0, TAU, 24, color, 2.0)
+	draw_arc(moth_shadow, 6.0 + 21.0 * phase, 0.0, TAU, 20, Color(color, 0.63), 1.0)
+	for i in range(4):
+		var tip := Vector2.from_angle(i * TAU / 4.0)
+		draw_line((moth_shadow + tip * 25.0).round(), (moth_shadow + tip * 30.0).round(), color, 2.0)
+
+func draw_tape_light(at: Vector2) -> void:
+	var length := 3.0 + floorf(2.0 * (1.0 + sin(time * 7.0)))
+	box(Rect2(at + Vector2(-1, -1), Vector2(3, 3)), Color(MINT, 0.67))
+	draw_line(at, at + Vector2(length, 0), Color(MINT, 0.33))
+	draw_line(at, at - Vector2(0, length), Color(MINT, 0.33))
 
 func draw_clutch() -> void:
-	draw_arc(CLUTCH, 10, 0.0, TAU, 16, GOLD if past else CLOCK_COLOR, 2.0)
-	draw_line(CLUTCH - Vector2(0, 4), CLUTCH + Vector2(7, -12), GOLD, 3)
-	if step == "stop_clutch":
+	var running := step == "stop_clutch"
+	draw_cog(CLUTCH + Vector2(-1, -5), 12.0, time if running else 0.34)
+	draw_line(CLUTCH - Vector2(0, 4), CLUTCH + Vector2(8, -12) if running else CLUTCH + Vector2(11, 2), GOLD, 3)
+	if running:
 		draw_barrier(225, 66, 187)
 	else:
 		draw_barrier(225, 66, 79)
 		draw_barrier(225, 108, 187)
 		box(Rect2(224, 82, 31, 25), Color("#695975"))
-		draw_arc(RETURN_PORTAL - Vector2(0, 7), 12, 0, TAU, 16, CLOCK_COLOR, 3)
+		for y in [82, 106]:
+			box(Rect2(224, y, 32, 1), Color("#bd8c75"))
+		draw_return_rift()
+
+func draw_return_rift() -> void:
+	var at := RETURN_PORTAL - Vector2(0, 8)
+	var pulse := floorf(time * 10.0) / 10.0
+	var width := 10.0 + sin(pulse * 7.0) * 2.0
+	draw_set_transform(at, 0.0, Vector2(0.74, 1.26))
+	draw_circle(Vector2.ZERO, width, Color("#322545"))
+	draw_arc(Vector2.ZERO, width, 0, TAU, 14, CLOCK_COLOR, 2.0)
+	draw_arc(Vector2.ZERO, width - 3.0, pulse * 3.8, pulse * 3.8 + PI, 10, MINT, 1.0)
+	draw_set_transform(Vector2.ZERO)
+	for i in range(6):
+		var a := i * TAU / 6.0 + pulse
+		var pixel := (at + Vector2(cos(a) * 11.0, sin(a) * 14.0)).round()
+		box(Rect2(pixel, Vector2(2, 1)), MINT if i % 2 == 0 else CLOCK_COLOR)
+
+func moth_pose() -> int:
+	match moth_state:
+		"tell": return 1
+		"hit": return 2
+		"open": return 3
+		_: return 0
+
+func draw_minute_moth() -> void:
+	var aligned := past == moth_in_past()
+	var shade := Color.WHITE if aligned else Color(0.70, 0.74, 0.98, 0.47)
+	var foot := moth_perch()
+	match moth_state:
+		"rest":
+			foot.y -= floorf(7.0 + sin(time * 9.0) * 3.0)
+		"tell":
+			var progress := clampf(1.0 - moth_time / 1.10, 0.0, 1.0)
+			foot = foot.lerp(moth_shadow - Vector2(0, 25), progress * 0.65)
+		"hit":
+			foot = moth_shadow
+	draw_cast_frame(MOTH_FRAMES, MOTH_CELL, Vector2i(moth_pose(), 0), foot, false, shade, 24.0)
 
 func draw_cast() -> void:
 	if not chapter_six:
 		super.draw_cast()
 		return
-	if room in ["clock_approach", "clutch_room", "ratchet_annex"]:
+	if room in ["clock_approach", "clock_chamber", "clutch_room", "ratchet_annex"]:
 		draw_actor(BRAKKA, Vector2(59, 110), false)
-	if step == "moth_fight" and moth_state in ["tell", "open"]:
-		var aligned := past == moth_in_past()
-		var shade := Color.WHITE if aligned else Color(0.70, 0.68, 0.90, 0.48)
-		draw_actor(MOTH, moth_perch(), false, shade, 2.0, sin(time * 9.0) * 2.0)
+	if step == "moth_fight":
+		draw_minute_moth()
 	draw_ray()
+
+func draw_story_actor() -> void:
+	if not chapter_six or room != "clutch_room" or step not in ["stop_clutch", "return_countdown"]:
+		super.draw_story_actor()
+		return
+	var king_pose := 0
+	if not dialogue.is_empty():
+		var speaker: String = dialogue[0][0]
+		king_pose = 1 if speaker == "KING VARRUK" else (2 if speaker == "DAMA" else 0)
+	if step == "return_countdown":
+		king_pose = 2
+	var king_position := Vector2(207, 96)
+	var dama_position := Vector2(174, 92)
+	draw_cast_frame(VARRUK_FRAMES, VARRUK_CELL, Vector2i(king_pose, 0), king_position, false, Color.WHITE, 17.0)
+	if has_method("draw_dama_actor"):
+		call("draw_dama_actor", dama_position, false)
+	else:
+		draw_actor(STORY_PORTRAITS["DAMA"], dama_position, false)
