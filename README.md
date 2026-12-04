@@ -28,6 +28,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | R | Open the postgame Clockwork Annex from the ending screen |
 | Z (hold) | Charge the Rewind Ratchet in the annex after crafting it |
 | Esc | Pause or resume |
+| P | Toggle music (sound effects stay on) |
 
 Follow the gold markers for main interactions. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
 
@@ -65,5 +66,6 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scripts/opening_intro.gd` draws the skippable three-shot opening at the native game resolution.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
+- `scripts/retro_music.gd` mixes the original retro soundtrack. See `audio/music/README.md` for the track list and editable synthesizer.
 - `art/chapter1/` documents the custom props, portraits, and retextured environments; the CC0 common props remain separately credited.
 - `art/` contains the pixel-art backgrounds and sprites.

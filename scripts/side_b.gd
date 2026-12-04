@@ -1,6 +1,7 @@
 extends "res://scripts/flint_keep.gd"
 
 const TitleMenu = preload("res://scripts/title_menu.gd")
+const RetroMusic = preload("res://scripts/retro_music.gd")
 const OpeningIntro = preload("res://scripts/opening_intro.gd")
 const TITLE_SHORTCUTS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 
@@ -37,6 +38,7 @@ var ratchet := false
 var annex_bridge := false
 var charge_time := 0.0
 
+var music := RetroMusic.new()
 var opening_intro: OpeningIntro
 @onready var title_menu: TitleMenu = $TitleMenu
 
@@ -44,8 +46,31 @@ func _ready() -> void:
 	super._ready()
 	title_menu.chapter_selected.connect(start_selected_chapter)
 	title_menu.new_game_selected.connect(play_opening_intro)
+	add_child(music)
+	music.muted_changed.connect(title_menu.set_music_muted)
+	music.select("title")
 	bind_key("walkman", KEY_T)
 	bind_key("open_annex", KEY_R)
+
+func _process(delta: float) -> void:
+	music.select(music_cue())
+	var cinematic := is_instance_valid(opening_intro)
+	music.mix(delta, not cinematic and not dialogue.is_empty(), paused)
+
+func music_cue() -> String:
+	if is_instance_valid(opening_intro):
+		return "opening"
+	if title_screen:
+		return "title"
+	if complete and (step == "story_complete" or step == "done"):
+		return "coda"
+	if step in ["boss", "toll_fight", "kraken_fight", "wyrm_fight", "crumbs_fight", "moth_fight"]:
+		return "boss"
+	if room in ["shop", "return_shop"]:
+		return "melaka"
+	if room.begins_with("f_") or room in ["lift", "boss", "works", "old_pump", "pump_steps", "clock_chamber", "clock_approach", "clutch_room", "ratchet_annex"]:
+		return "furnace"
+	return "cinder"
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(opening_intro):
@@ -74,12 +99,14 @@ func play_opening_intro() -> void:
 	opening_intro = OpeningIntro.new()
 	opening_intro.finished.connect(finish_opening_intro, CONNECT_ONE_SHOT)
 	add_child(opening_intro)
+	music.select("opening")
 
 func finish_opening_intro() -> void:
 	opening_intro.hide()
 	opening_intro.queue_free()
 	opening_intro = null
 	start_selected_chapter(1)
+	music.select(music_cue())
 
 func start_selected_chapter(chapter: int) -> void:
 	title_menu.hide()

@@ -82,7 +82,6 @@ func run() -> void:
 		"Chapter Select can jump directly to Chapter 1")
 	game.tone.player.stop()
 	game.queue_free()
-	await process_frame
-	await process_frame
+	await create_timer(0.20).timeout
 	print("Opening intro smoke test failures: %d" % errors)
 	quit(1 if errors else 0)

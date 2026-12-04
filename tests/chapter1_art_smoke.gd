@@ -112,6 +112,6 @@ func run() -> void:
 	use_at(Vector2(338, 171))
 	expect(game.room == "ironwood" and not game.chapter_one_art(), "tram hands off to Chapter 2")
 	game.queue_free()
-	await process_frame
+	await create_timer(0.20).timeout
 	print("Chapter 1 art integration checks: %d, failures: %d" % [checks, failures])
 	quit(int(failures > 0))

@@ -203,6 +203,6 @@ func run() -> void:
 	tap(KEY_Z)
 	expect(game.cage_hp == 2 and game.slash_contact == 1, "open cage keeper takes the same damage and sparks")
 	game.queue_free()
-	await process_frame
+	await create_timer(0.20).timeout
 	print("Chapter 1 animation checks: %d, failures: %d" % [checks, failures])
 	quit(1 if failures else 0)

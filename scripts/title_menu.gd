@@ -27,6 +27,11 @@ var selecting_chapter := false
 var choice := 0
 var chapter_choice := 0
 var elapsed := 0.0
+var music_muted := false
+
+func set_music_muted(value: bool) -> void:
+	music_muted = value
+	queue_redraw()
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -91,6 +96,7 @@ func _draw() -> void:
 		for index in range(MENU_OPTIONS.size()):
 			draw_option(row_area(index), MENU_OPTIONS[index], index == choice)
 		write_label(Vector2(24, 198), "ARROWS  Move    ENTER  Select", 8, MUTED)
+		write_label(Vector2(24, 210), "P  Music " + ("Off" if music_muted else "On"), 8, MINT)
 
 func draw_chapters() -> void:
 	draw_rect(Rect2(15, 19, 203, 181), PANEL)
