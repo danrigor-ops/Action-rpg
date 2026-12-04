@@ -10,6 +10,7 @@ from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 import re
+import sys
 import subprocess
 import wave
 
@@ -35,6 +36,9 @@ SCORE = {
     "opening": (96, "Dm Bbmaj7 F/A A7", [
         ". . D5 _ F5 . A5 G5", "F5 _ . D5 . . C5 .",
         ". F5 A5 _ . G5 F5 .", "E5 _ C#5 _ E5 . D5 _",
+    ], "film"),
+    "transfer": (112, "Dm A7", [
+        ". D5 . F5 A5 G5 _ .", "E5 . C#5 E5 G5 A5 C#6 D6",
     ], "film"),
     "melaka": (88, "F C/E Dm Bb F/A Gm C F", [
         ". A4 C5 . F5 _ E5 D5", "C5 _ G4 . E5 _ D5 .",
@@ -79,7 +83,7 @@ def render(tag):
     assert len(chords) == len(melody)
     eighth = 30 / bpm
     length = len(chords) * 8 * eighth
-    n = round((11.5 if tag == "opening" else length) * RATE)
+    n = round({"opening": 11.5, "transfer": 5.65}.get(tag, length) * RATE)
     left, right = [0.0] * n, [0.0] * n
     rng = Random(97)
 
@@ -156,6 +160,17 @@ def render(tag):
             static = rng.uniform(-1, 1) * 0.025 * min(t * 3, 1, (2.7 - t) * 2)
             left[i] += static
             right[i] += static
+    if tag == "transfer":
+        drum(0.74, "click", 0.25)
+        drum(4.61, "kick", 0.42)
+        for i in range(round(1.40 * RATE), round(4.05 * RATE)):
+            t = i / RATE - 1.40
+            sweep = sin(2 * pi * (53 * t + 39 * t * t))
+            grit = rng.uniform(-1, 1) * 0.083 + sweep * 0.071
+            grit *= max(0.0, min(t * 2.6, 1.0, (2.65 - t) * 3.0))
+            left[i] += grit
+            right[i] += grit
+        note(4.61, 0.81, 38, 0.32, 0.0, "bass")
     samples = array("h")
     edge = round(RATE * 0.024)
     for i in range(n):
@@ -168,7 +183,7 @@ def main():
     MUSIC.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
         raw = Path(tmp) / "track.wav"
-        for tag in SCORE:
+        for tag in sys.argv[1:] or SCORE:
             samples = render(tag)
             with wave.open(str(raw), "wb") as stream:
                 stream.setparams((2, 2, RATE, 0, "NONE", "not compressed"))

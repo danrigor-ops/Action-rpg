@@ -1,6 +1,8 @@
 extends Node2D
 
 const Tone = preload("res://scripts/tone.gd")
+const TapeTransfer = preload("res://scripts/tape_transfer.gd")
+const TAPE_LANDING := Vector2(136, 144)
 const STORY = preload("res://scripts/story.gd")
 const HERO_IDLE = preload("res://art/cast/ray_idle.png")
 const HERO_WALK = preload("res://art/cast/ray_walk.png")
@@ -151,6 +153,7 @@ var details_time := 0.0
 var dialogue: Array = []
 var story_scene := ""
 var story_page_count := 0
+var tape_transfer: TapeTransfer
 var title_screen := true
 var paused := false
 var complete := false
@@ -193,6 +196,9 @@ func bind_key(action: StringName, first: Key, second: Key = KEY_NONE) -> void:
 		InputMap.action_add_event(action, event)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(tape_transfer):
+		tape_transfer.handle_input(event)
+		return
 	if event.is_echo():
 		return
 	if event.is_action_pressed("use"):
@@ -215,7 +221,7 @@ func _physics_process(delta: float) -> void:
 	if title_screen:
 		time += delta
 		return
-	if paused or complete or not dialogue.is_empty():
+	if paused or complete or not dialogue.is_empty() or is_instance_valid(tape_transfer):
 		return
 	time += delta
 	attack_time = maxf(0, attack_time - delta)
@@ -380,9 +386,7 @@ func use() -> void:
 			step = "tape"
 			say_scene("shop_clock")
 		"tape":
-			step = "iron"
-			enter("lift", Vector2(136, 144))
-			say_scene("first_recording")
+			play_tape_transfer()
 		"iron":
 			step = "lever"
 			announce("Tyre iron acquired", "loot")
@@ -434,6 +438,24 @@ func use() -> void:
 		"ward":
 			step = "shortcut"
 			enter("ward", Vector2(211, 115))
+
+func play_tape_transfer() -> void:
+	if is_instance_valid(tape_transfer):
+		return
+	tape_transfer = TapeTransfer.new()
+	tape_transfer.origin = ray
+	tape_transfer.facing = ray_direction_index()
+	tape_transfer.destination = TAPE_LANDING
+	tape_transfer.finished.connect(finish_tape_transfer, CONNECT_ONE_SHOT)
+	add_child(tape_transfer)
+
+func finish_tape_transfer() -> void:
+	tape_transfer.hide()
+	tape_transfer.queue_free()
+	tape_transfer = null
+	step = "iron"
+	enter("lift", TAPE_LANDING)
+	say_scene("first_recording")
 
 func health_capacity() -> int:
 	return MAX_HEALTH + bonus_hearts
@@ -1043,10 +1065,6 @@ func draw_story_scene() -> void:
 		box(Rect2(8, 45, 368, 25), INK)
 		box(Rect2(8, 45, 368, 1), GOLD)
 		center_at(61, CHAPTER_CARDS[story_scene], 10, GOLD)
-	if story_scene == "first_recording" and dialogue.front()[0] != "BRAKKA":
-		draw_texture_rect_region(BACKGROUNDS["shop"], Rect2(22, 44, 340, 97), Rect2(30, 66, 324, 92), Color("#d1b3aa"))
-		draw_rect(Rect2(21, 43, 342, 99), GOLD, false)
-		draw_tape(Vector2(278, 62))
 	if story_scene in ["shop_clock", "cinder_clock_reveal"]:
 		box(Rect2(150, 49, 84, 72), INK)
 		draw_rect(Rect2(150, 49, 84, 72), GOLD, false)

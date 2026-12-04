@@ -5,6 +5,7 @@ signal muted_changed(value: bool)
 const TRACKS := {
 	"title": preload("res://audio/music/title.ogg"),
 	"opening": preload("res://audio/music/opening.ogg"),
+	"transfer": preload("res://audio/music/transfer.ogg"),
 	"melaka": preload("res://audio/music/melaka.ogg"),
 	"cinder": preload("res://audio/music/cinder.ogg"),
 	"furnace": preload("res://audio/music/furnace.ogg"),
@@ -51,7 +52,7 @@ func select(track: String) -> void:
 	tail_gain = db_to_linear(outgoing.volume_db)
 	cue = track
 	var stream: AudioStreamOggVorbis = TRACKS[cue].duplicate()
-	stream.loop = cue != "opening"
+	stream.loop = cue not in ["opening", "transfer"]
 	primary.stream = stream
 	primary.volume_db = SILENT_DB
 	blend = 0.0

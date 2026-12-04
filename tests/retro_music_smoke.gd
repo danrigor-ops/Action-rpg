@@ -78,8 +78,8 @@ func run() -> void:
 	game._process(0.1)
 	expect(music.cue == "coda", "campaign completion plays the coda")
 	for track: String in music.TRACKS:
-		expect(music.TRACKS[track].get_length() >= 10.0, track + " decodes and has full duration")
+		expect(music.TRACKS[track].get_length() >= (5.5 if track == "transfer" else 10.0), track + " decodes and has full duration")
 	game.queue_free()
-	await create_timer(0.20).timeout
+	await create_timer(0.50).timeout
 	print("Retro music checks: %d, failures: %d" % [checks, failures])
 	quit(int(failures > 0))

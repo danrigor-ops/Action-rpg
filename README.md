@@ -30,7 +30,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | Esc | Pause or resume |
 | P | Toggle music (sound effects stay on) |
 
-Follow the gold markers for main interactions. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
+Follow the markers for main interactions. Playing the unlabelled cassette triggers the tape-to-lift cutscene. Press **Esc** or **Space**, or click **Skip**, to jump straight to the lift dialogue. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
 
 ## Chapters included
 
@@ -64,6 +64,7 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scripts/side_b.gd` contains Chapter 6, the ending, and the postgame annex.
 - `scripts/title_menu.gd` draws the title screen and handles menu navigation.
 - `scripts/opening_intro.gd` draws the skippable three-shot opening at the native game resolution.
+- `scripts/tape_transfer.gd` draws Ray’s cassette-to-lift teleport with native pixel effects and controlled input handoff.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
 - `scripts/tone.gd` generates the sound effects.
 - `scripts/retro_music.gd` mixes the original retro soundtrack. See `audio/music/README.md` for the track list and editable synthesizer.

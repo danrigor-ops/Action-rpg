@@ -54,10 +54,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	music.select(music_cue())
-	var cinematic := is_instance_valid(opening_intro)
+	var cinematic := is_instance_valid(opening_intro) or is_instance_valid(tape_transfer)
 	music.mix(delta, not cinematic and not dialogue.is_empty(), paused)
 
 func music_cue() -> String:
+	if is_instance_valid(tape_transfer):
+		return "transfer"
 	if is_instance_valid(opening_intro):
 		return "opening"
 	if title_screen:
