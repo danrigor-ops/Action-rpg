@@ -114,6 +114,7 @@ func scene_lines(beat: String) -> Array:
 func _ready() -> void:
 	super._ready()
 	bind_key("anchor", KEY_G)
+	bind_axis("anchor", JOY_AXIS_TRIGGER_LEFT, 1.0)
 
 func finish_chapter_three() -> void:
 	start_ledger_vault()

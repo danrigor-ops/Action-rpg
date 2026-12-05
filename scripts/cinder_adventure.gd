@@ -141,12 +141,160 @@ var cage_state := "sleep"
 var cage_timer := 0.0
 var cage_aim := Vector2.ZERO
 var canteen_loot := false
+const SAVE_VERSION := 1
+const CHECKPOINTS := {
+	"shop": ["shop", "shop_clock", Vector2(90, 143), "shop_repair", "Melaka / Cassette Shop"],
+	"workshop": ["workshop", "brakka", Vector2(116, 145), "workshop_arrival", "Grimhollow / Workshop"],
+	"market": ["cinder_square", "cinder_explore", Vector2(80, 105), "cinder_hub_intro", "Cinder Ward / Market"],
+	"tool": ["f_pressure", "cinder_explore", Vector2(294, 111), "cinder_loan_tool", "Furnace / Tool Cage"],
+	"boss": ["boss", "boss", Vector2(76, 166), "cinder_basilisk_intro", "Furnace / Boiler Basilisk"],
+	"aftermath": ["boss", "return", Vector2(290, 152), "", "Furnace / After the Basilisk"],
+	"pommel": ["workshop", "cinder_explore", WORKBENCH, "", "Cinder Ward / Workshop"],
+	"departure": ["ironwood", "tram_parts", Vector2(0, 0), "", "Chapter 2 / Ironwood Arrival"],
+}
+const SAVE_FLAGS := ["cinder_active", "hinge", "hinge_intact", "bladder", "forged", "stores_key",
+	"cooling_blocked", "cooling_valve", "dispatch_valve", "bulkhead_clear", "tool_loan", "cage_cleared",
+	"service_hatch", "gantry_clear", "gantry_reward", "pump_running", "pump_reward", "spring_repaired",
+	"depot_clear", "foreman_defeated", "clock_identified", "departure_discussed", "merchant_met",
+	"lunch_returned", "hub_past", "hub_walkman_ready", "canteen_loot", "coupling_found", "coupling_fitted"]
+const SAVE_NUMBERS := {"scrap": 9999, "pending_hearts": 1, "bonus_hearts": 2}
+const FEED_PIPE := [Vector2(280, 99), Vector2(280, 85), Vector2(345, 85), Vector2(345, 109)]
+var save_path := "user://chapter_checkpoint.dat"
+var prefs_path := "user://presentation.cfg"
+var campaign_saves := false
+var saved_checkpoint: Dictionary = {}
+var feed_clank_pending := false
 
 func _ready() -> void:
 	super._ready()
 	bind_key("cinder_map", KEY_M)
+	bind_pad("cinder_map", JOY_BUTTON_BACK)
+	saved_checkpoint = read_checkpoint()
+	title_menu.set_checkpoint(checkpoint_name())
+	title_menu.continue_selected.connect(resume_checkpoint)
+	title_menu.menu_feedback.connect(tone.play)
+	var prefs := ConfigFile.new()
+	if prefs.load(prefs_path) == OK:
+		reduced_motion = prefs.get_value("presentation", "reduced_motion", false) == true
+	title_menu.reduced_motion = reduced_motion
+
+func checkpoint_name() -> String:
+	return "" if saved_checkpoint.is_empty() else CHECKPOINTS[saved_checkpoint["id"]][4]
+
+func play_opening_intro() -> void:
+	# Commit the replacement at the first actual gameplay checkpoint, not on menu selection.
+	campaign_saves = true
+	super.play_opening_intro()
+
+func read_checkpoint() -> Dictionary:
+	if not FileAccess.file_exists(save_path):
+		return {}
+	var file := FileAccess.open(save_path, FileAccess.READ)
+	if file == null or file.get_length() > 32768:
+		return {}
+	var data = file.get_var(false)
+	if not data is Dictionary or data.get("version") != SAVE_VERSION or not CHECKPOINTS.has(data.get("id")):
+		return {}
+	if not data.get("rooms") is Array:
+		return {}
+	for flag: String in SAVE_FLAGS:
+		if not data.get(flag) is bool:
+			return {}
+	for key: String in SAVE_NUMBERS:
+		if not data.get(key) is int:
+			return {}
+	return data
+
+func mark_checkpoint(id: String) -> void:
+	if not campaign_saves or not CHECKPOINTS.has(id) or not saved_siding_step.is_empty():
+		return
+	var data := {"version": SAVE_VERSION, "id": id, "rooms": visited.keys()}
+	for flag: String in SAVE_FLAGS:
+		data[flag] = get(flag)
+	for key: String in SAVE_NUMBERS:
+		data[key] = get(key)
+	var temp := save_path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		push_warning("Could not write Grimhollow checkpoint.")
+		return
+	file.store_var(data)
+	var error := file.get_error()
+	file.close()
+	if error != OK or DirAccess.rename_absolute(temp, save_path) != OK:
+		push_warning("Could not commit Grimhollow checkpoint.")
+		return
+	saved_checkpoint = data
+	unseen_save_label = 1.6
+
+func resume_checkpoint() -> void:
+	if saved_checkpoint.is_empty():
+		return
+	campaign_saves = true
+	var id: String = saved_checkpoint["id"]
+	var anchor: Array = CHECKPOINTS[id]
+	for flag: String in SAVE_FLAGS:
+		set(flag, saved_checkpoint.get(flag, false) == true)
+	for key: String in SAVE_NUMBERS:
+		var value = saved_checkpoint.get(key, 0)
+		if value is int:
+			set(key, clampi(value, 0, SAVE_NUMBERS[key]))
+	var rooms = saved_checkpoint.get("rooms", [])
+	if rooms is Array:
+		for key in rooms:
+			if key is String and ROOM_MAP.has(key):
+				visited[key] = true
+	title_menu.hide()
+	title_menu.set_process(false)
+	title_screen = false
+	health = health_capacity()
+	if id == "departure":
+		start_ironwood()
+		return
+	step = anchor[1]
+	if cinder_active:
+		go_cinder(anchor[0], anchor[2])
+	else:
+		enter(anchor[0], anchor[2])
+	if id == "boss":
+		boss_time = 1.4
+	if id == "aftermath":
+		boss_health = 0
+		boss_state = "stunned"
+		boss = FURNACE_MOUTH
+	if not anchor[3].is_empty():
+		say_scene(anchor[3])
+
+var unseen_save_label := 0.0
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if dialogue.is_empty() and not paused:
+		unseen_save_label = maxf(0.0, unseen_save_label - delta)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed or event is InputEventMouseButton and event.pressed:
+		active_gamepad = false
+	elif event is InputEventJoypadButton and event.pressed or event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
+		active_gamepad = true
+	title_menu.gamepad = active_gamepad
+	if is_instance_valid(opening_intro):
+		opening_intro.gamepad = active_gamepad
+		opening_intro.reduced_motion = reduced_motion
+	if is_instance_valid(tape_transfer):
+		tape_transfer.gamepad = active_gamepad
+	if is_instance_valid(story_interlude):
+		story_interlude.gamepad = active_gamepad
+	if event.is_action_pressed("motion_setting") and not event.is_echo() and (paused or title_screen or is_instance_valid(tape_transfer)):
+		reduced_motion = not reduced_motion
+		title_menu.reduced_motion = reduced_motion
+		if is_instance_valid(tape_transfer):
+			tape_transfer.reduced_motion = reduced_motion
+		var prefs := ConfigFile.new()
+		prefs.set_value("presentation", "reduced_motion", reduced_motion)
+		prefs.save(prefs_path)
+		tone.play("menu_ok")
+		return
 	if map_open:
 		if not event.is_echo() and (event.is_action_pressed("cinder_map") or event.is_action_pressed("use") or event.is_action_pressed("pause_game")):
 			map_open = false
@@ -168,11 +316,15 @@ func open_cinder_map() -> void:
 	if map_open:
 		return
 	paused_before_map = paused
+	strike_buffer = 0.0
 	map_open = true
 	paused = true
 
 func _draw() -> void:
 	super._draw()
+	if unseen_save_label > 0.0 and not title_screen and dialogue.is_empty() and not paused:
+		box(Rect2(289, 33, 82, 13), Color("#241e2de6"))
+		label_at(Vector2(297, 42), "Tape checkpoint", 8, MINT)
 	if map_open:
 		draw_cinder_map()
 
@@ -185,8 +337,13 @@ func _physics_process(delta: float) -> void:
 	if cinder_active and not paused and dialogue.is_empty():
 		if room == "f_pressure" and not cage_cleared:
 			tick_cage_guard(delta)
-		if room == "boss" and step == "return":
+		if room == "boss" and step == "return" and not foreman_defeated:
 			foreman_defeated = true
+			mark_checkpoint("aftermath")
+		if feed_clank_pending and time - feed_opened_at >= 0.49:
+			feed_clank_pending = false
+			if room in ["f_cooling", "f_dispatch"]:
+				tone.play("pressure_clank")
 
 func begin_cinder_adventure() -> void:
 	cinder_active = true
@@ -194,6 +351,7 @@ func begin_cinder_adventure() -> void:
 	visited["workshop"] = true
 	go_cinder("cinder_square", Vector2(80, 105))
 	say_scene("cinder_hub_intro")
+	mark_checkpoint("market")
 
 func go_cinder(next_room: String, spawn: Vector2) -> void:
 	enter(next_room, spawn)
@@ -345,6 +503,7 @@ func take_cinder_link(link: Array) -> void:
 		boss_time = 1.4
 		go_cinder(destination, link[2])
 		say_scene("cinder_basilisk_intro")
+		mark_checkpoint("boss")
 		return
 	if destination == "tram":
 		if not forged or not depot_clear:
@@ -357,6 +516,7 @@ func take_cinder_link(link: Array) -> void:
 		cinder_active = false
 		if saved_siding_step.is_empty():
 			start_ironwood()
+			mark_checkpoint("departure")
 		else:
 			chapter_two = true
 			step = saved_siding_step
@@ -402,13 +562,15 @@ func perform_cinder_action(action: String) -> void:
 				cooling_valve = true
 				feed_opened_at = time
 				note_lift_change()
-				announce("Supply pressurized. Feed walk shutter opening.", "steam")
+				feed_clank_pending = true
+				announce("Supply line pressurized", "pressure_release")
 		"loan":
 			if not cage_cleared:
 				announce("The cage keeper is still guarding it.", "interact")
 			elif not tool_loan:
 				tool_loan = true
 				say_scene("cinder_loan_tool")
+				mark_checkpoint("tool")
 		"hatch":
 			if cage_cleared:
 				service_hatch = true
@@ -452,11 +614,13 @@ func perform_cinder_action(action: String) -> void:
 				hub_walkman_ready = true
 				health = health_capacity()
 				say_scene("cinder_forge")
+				mark_checkpoint("pommel")
 				if coupling_found:
 					announce("Optional: use the bench again to fit your coupling.", "craft")
 			elif forged and coupling_found and not coupling_fitted:
 				coupling_fitted = true
 				say_scene("cinder_coupling_fitted")
+				mark_checkpoint("pommel")
 			elif tool_loan and not hub_walkman_ready:
 				say_scene("cinder_walkman_repair")
 				hub_walkman_ready = true
@@ -590,7 +754,7 @@ func strike() -> void:
 				cage_timer = 0.75
 		else:
 			show_slash_contact(cage_guard, true)
-			announce("Armoured lid. Wait for the lunge, or parry.", "guard")
+			announce("Armoured lid. Wait for the lunge, or parry.", "blocked")
 
 func guard() -> void:
 	var ready := guard_recovery <= 0.0
@@ -598,7 +762,8 @@ func guard() -> void:
 	if cinder_active and room == "f_pressure" and not cage_cleared and ready and guard_time > 0.0 and cage_state == "tell" and aimed_at(cage_guard, 37.0, -0.2):
 		cage_state = "open"
 		cage_timer = 1.8
-		announce("Parry! The keeper's belly is exposed.", "guard")
+		show_perfect_guard(cage_guard)
+		announce("Parry! The keeper's belly is exposed.", "parry")
 
 func tick_cage_guard(delta: float) -> void:
 	cage_timer -= delta
@@ -620,6 +785,8 @@ func tick_cage_guard(delta: float) -> void:
 				if guard_time > 0.0:
 					cage_state = "open"
 					cage_timer = 1.8
+					show_perfect_guard(cage_guard)
+					tone.play("parry")
 					return
 				hurt()
 			if cage_timer <= 0.0:
@@ -730,6 +897,7 @@ func draw_room_objects() -> void:
 			draw_cart(PLATE if cooling_blocked else COOL_CART)
 			draw_chapter_prop(Art.FAN, Vector2(298, 96), Vector2(42, 42), Color("#ad9ca8") if cooling_blocked else Color.WHITE)
 			draw_wheel(Vector2(280, 105), cooling_valve, 0.85)
+			draw_feed_trace()
 			if not cooling_blocked:
 				draw_barrier(245, 71, 127)
 				draw_arc(Vector2(298, 96), 11.0, time * 7, time * 7 + 4, 12, Color("#a4b9ba"), 2)
@@ -767,12 +935,31 @@ func draw_room_objects() -> void:
 			draw_chest(Vector2(292, 117), pump_reward)
 	draw_marker(target())
 
+func draw_feed_trace() -> void:
+	var progress := 1.0 if reduced_motion else clampf((time - feed_opened_at) / 0.55, 0.0, 1.0)
+	var pipe := PackedVector2Array(FEED_PIPE)
+	draw_polyline(pipe, Color("#463444"), 5.0)
+	draw_polyline(pipe, Color("#568c83") if cooling_valve else Color("#725853"), 2.0)
+	if cooling_valve:
+		for index in range(3):
+			var begin: Vector2 = pipe[index]
+			var end: Vector2 = pipe[index + 1]
+			var passed := clampf(progress * 3.0 - index, 0.0, 1.0)
+			if passed > 0.0:
+				var head := begin.lerp(end, passed).round()
+				draw_line(begin, head, MINT, 1.0)
+				if not reduced_motion and passed < 1.0:
+					box(Rect2(head - Vector2(2, 2), Vector2(4, 4)), CREAM)
+		label_at(Vector2(311, 78), "FEED", 7, MINT)
+
 func draw_pressure_door(at: Vector2, opened: bool, opened_at: float) -> void:
 	draw_door(at)
 	var slide := clampf((time - opened_at) * 1.8, 0.0, 1.0) if opened else 0.0
+	if reduced_motion and opened:
+		slide = 1.0
 	if slide < 1.0:
 		draw_chapter_prop(Art.SHUTTER, at - Vector2(0, 5 + 24 * slide), Vector2(33, 37))
-	if opened and slide < 1.0:
+	if opened and slide < 1.0 and not reduced_motion:
 		for index in range(6):
 			var x := (index * 13) % 27 - 13
 			box(Rect2(at + Vector2(x, -7 - roundf(slide * (8 + index * 2))), Vector2(2, 2)), MINT)
@@ -837,7 +1024,7 @@ func draw_cinder_map() -> void:
 	box(Rect2(8, 33, 368, 164), INK)
 	draw_rect(Rect2(9, 34, 366, 162), GOLD, false)
 	label_at(Vector2(17, 46), "CINDER WARD & FURNACE WORKS", 10, GOLD)
-	label_at(Vector2(230, 46), "M / E / ESC  Close", 8, MINT)
+	label_at(Vector2(230, 46), "View / A / Start  Close" if active_gamepad else "M / E / ESC  Close", 8, MINT)
 	var edges := MAP_CONNECTIONS.duplicate()
 	if cooling_valve and visited.has("f_cooling"):
 		edges.append(["f_cooling", "f_dispatch"])

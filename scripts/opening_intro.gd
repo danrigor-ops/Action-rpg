@@ -16,6 +16,9 @@ const MINT := Color("#a4d9c3")
 
 var elapsed := 0.0
 
+var gamepad := false
+var reduced_motion := false
+
 func _ready() -> void:
 	z_index = 100
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -47,15 +50,16 @@ func _draw() -> void:
 	else:
 		draw_cassette()
 	var fade := maxf(1.0 - elapsed / 0.48, (elapsed - (DURATION - 0.48)) / 0.48)
-	for cut in [4.1, 7.8]:
-		fade = maxf(fade, 1.0 - absf(elapsed - cut) / 0.22)
+	if not reduced_motion:
+		for cut in [4.1, 7.8]:
+			fade = maxf(fade, 1.0 - absf(elapsed - cut) / 0.22)
 	if fade > 0.0:
 		draw_rect(FRAME, Color(NIGHT, fade * 0.94))
 	draw_rect(Rect2(0, 0, 384, 12), NIGHT)
 	draw_rect(Rect2(0, 187, 384, 29), NIGHT)
 	draw_rect(SKIP, Color("#302737"))
 	draw_rect(SKIP, Color("#89685d"), false)
-	caption(Vector2(293, 206), "ENTER / ESC  Skip", 8, CREAM)
+	caption(Vector2(293, 206), "A / START  Skip" if gamepad else "ENTER / ESC  Skip", 8, CREAM)
 
 func draw_street() -> void:
 	draw_rect(FRAME, Color("#28243b"))

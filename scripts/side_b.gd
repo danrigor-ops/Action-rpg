@@ -59,11 +59,20 @@ func _ready() -> void:
 	music.select("title")
 	bind_key("walkman", KEY_T)
 	bind_key("open_annex", KEY_R)
+	bind_pad("walkman", JOY_BUTTON_LEFT_SHOULDER)
+	bind_pad("open_annex", JOY_BUTTON_LEFT_STICK)
 
 func _process(delta: float) -> void:
 	music.select(music_cue())
 	var cinematic := is_instance_valid(opening_intro) or is_instance_valid(tape_transfer)
 	music.mix(delta, not cinematic and not dialogue.is_empty(), paused)
+	var bed := ""
+	if not cinematic and not title_screen and not complete:
+		if room == "shop":
+			bed = "rain"
+		elif room in ["lift", "boss"] or room.begins_with("f_"):
+			bed = "furnace"
+	tone.mix_ambience(bed, delta, paused or not dialogue.is_empty())
 
 func music_cue() -> String:
 	if is_instance_valid(tape_transfer):
@@ -107,6 +116,8 @@ func play_opening_intro() -> void:
 	title_menu.hide()
 	title_menu.set_process(false)
 	opening_intro = OpeningIntro.new()
+	opening_intro.gamepad = active_gamepad
+	opening_intro.reduced_motion = reduced_motion
 	opening_intro.finished.connect(finish_opening_intro, CONNECT_ONE_SHOT)
 	add_child(opening_intro)
 	music.select("opening")

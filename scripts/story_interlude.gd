@@ -41,6 +41,8 @@ var elapsed := 0.0
 var done := false
 var sounded := false
 
+var gamepad := false
+
 func apply_subject(beat: String) -> void:
 	var entry: Array = SUBJECTS.get(beat, [])
 	if entry.is_empty():
@@ -128,7 +130,7 @@ func _draw() -> void:
 	caption(Vector2(14, 203), shot["caption"], 9, CREAM)
 	draw_rect(SKIP, Color("#322639"))
 	draw_rect(SKIP, Color("#765964"), false)
-	caption(Vector2(316, 203), "ESC Skip", 8, CREAM)
+	caption(Vector2(316, 203), "START Skip" if gamepad else "ESC Skip", 8, CREAM)
 
 func draw_camera(at: Vector2, zoom: float) -> void:
 	draw_rect(FRAME, INK)

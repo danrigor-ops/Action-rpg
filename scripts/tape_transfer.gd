@@ -27,6 +27,9 @@ var facing := 2
 var destination := Vector2(136, 144)
 var ended := false
 
+var gamepad := false
+var reduced_motion := false
+
 func _ready() -> void:
 	z_index = 100
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -74,8 +77,16 @@ func _draw() -> void:
 	draw_rect(FRAME, INK)
 	match phase():
 		0: draw_deck()
-		1: draw_desync()
-		2: draw_crossing()
+		1:
+			if reduced_motion:
+				draw_waveform(Vector2(81, 119), 37, 6.0, 0.5)
+			else:
+				draw_desync()
+		2:
+			if reduced_motion:
+				draw_waveform(Vector2(81, 119), 37, 6.0, 0.8)
+			else:
+				draw_crossing()
 		3: draw_lift()
 	if elapsed < 0.20:
 		draw_rect(FRAME, Color(INK, 1.0 - elapsed / 0.20))
@@ -83,7 +94,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 210, 384, 6), INK)
 	draw_rect(SKIP, Color("#261e30ee"))
 	draw_rect(SKIP, Color("#695265"), false)
-	draw_string(ThemeDB.fallback_font, Vector2(297, 202), "ESC   Skip", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 9, Color("#f6dfbe"))
+	draw_string(ThemeDB.fallback_font, Vector2(297, 202), "START   Skip" if gamepad else "ESC   Skip", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 9, Color("#f6dfbe"))
 
 func draw_deck() -> void:
 	draw_texture(SHOP, Vector2.ZERO)

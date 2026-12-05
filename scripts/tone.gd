@@ -2,6 +2,9 @@ extends Node
 
 const SAMPLE_RATE := 22050
 const NOTES := {
+	"menu_move": [494.0], "menu_ok": [494.0, 659.0],
+	"blocked": [308.0, 233.0], "parry": [520.0, 782.0, 1174.0],
+	"pressure_clank": [92.0, 142.0, 96.0], "pressure_release": [120.0, 89.0],
 	"interact": [440.0, 587.0], "swing": [235.0, 126.0],
 	"guard": [678.0, 548.0], "hit": [170.0, 102.0],
 	"hurt": [207.0, 127.0], "loot": [523.0, 659.0, 784.0],
@@ -11,18 +14,72 @@ const NOTES := {
 
 var effects: Dictionary = {}
 var player := AudioStreamPlayer.new()
+var voices: Array[AudioStreamPlayer] = []
+var next_voice := 0
+var atmosphere := AudioStreamPlayer.new()
+var current_bed := ""
+var beds: Dictionary = {}
 
 func _ready() -> void:
-	add_child(player)
-	player.volume_db = -22.0
+	for index in range(4):
+		var voice := player if index == 0 else AudioStreamPlayer.new()
+		add_child(voice)
+		voices.append(voice)
+	add_child(atmosphere)
+	atmosphere.volume_db = -60.0
 	for cue in NOTES:
-		effects[cue] = make_stream(NOTES[cue])
+		effects[cue] = make_stream(NOTES[cue], cue)
+	beds["rain"] = make_bed(true)
+	beds["furnace"] = make_bed(false)
 
 func play(cue: String) -> void:
-	player.stream = effects[cue]
-	player.play()
+	if not effects.has(cue):
+		return
+	var voice := voices[next_voice]
+	next_voice = (next_voice + 1) % voices.size()
+	voice.volume_db = -30.0 if cue.begins_with("menu_") else -22.0
+	voice.stream = effects[cue]
+	voice.play()
 
-func make_stream(notes: Array) -> AudioStreamWAV:
+func mix_ambience(bed: String, delta: float, quiet: bool) -> void:
+	if bed != current_bed:
+		atmosphere.volume_db = move_toward(atmosphere.volume_db, -60.0, delta * 90.0)
+		if atmosphere.volume_db <= -59.0:
+			atmosphere.stop()
+			current_bed = bed
+			if beds.has(bed):
+				atmosphere.stream = beds[bed]
+				atmosphere.play()
+		return
+	if not bed.is_empty():
+		atmosphere.volume_db = move_toward(atmosphere.volume_db, -42.0 if quiet else -34.0, delta * 50.0)
+
+func make_bed(rain: bool) -> AudioStreamWAV:
+	const RATE := 11025
+	var frames := RATE * 2
+	var data := PackedByteArray()
+	data.resize(frames)
+	# Use circular neighbors, so the texture remains continuous at the loop seam.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1997 if rain else 677
+	var noise := PackedFloat32Array()
+	for index in frames:
+		noise.append(rng.randf_range(-1.0, 1.0))
+	for index in frames:
+		var sweep := TAU * index / float(frames)
+		var hiss := (noise[index] + noise[(index + 1) % frames] + noise[(index + 3) % frames]) / 3.0
+		var hum := sin(116.0 * sweep) * (0.44 + 0.14 * sin(2.0 * sweep))
+		var sample := hiss * 0.52 if rain else hum + hiss * 0.16 + sin(174.0 * sweep) * 0.13
+		data[index] = int(clampf(128.0 + sample * 80.0, 0.0, 255.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_8_BITS
+	stream.mix_rate = RATE
+	stream.data = data
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = frames
+	return stream
+
+func make_stream(notes: Array, cue: String) -> AudioStreamWAV:
 	var frames_per_note := int(SAMPLE_RATE * 0.063)
 	var data := PackedByteArray()
 	data.resize(frames_per_note * notes.size())
@@ -32,6 +89,11 @@ func make_stream(notes: Array) -> AudioStreamWAV:
 			var phase := float(index) * frequency / SAMPLE_RATE
 			var envelope := minf(float(index) / 80.0, 1.0) * pow(1.0 - float(index) / frames_per_note, 0.75)
 			var wave := 1.0 if fposmod(phase, 1.0) < 0.33 else -1.0
+			if cue in ["blocked", "hit", "pressure_clank", "pressure_release"]:
+				var grit := (float((index * 73 + index * index * 29) % 127) / 63.0 - 1.0)
+				wave = 0.46 * wave + 0.25 * sin(TAU * phase * 2.76) + 0.29 * grit * (1.0 - float(index) / frames_per_note)
+			elif cue == "parry":
+				wave = 0.67 * sin(TAU * phase) + 0.33 * sin(TAU * phase * 3.0)
 			data[number * frames_per_note + index] = int(128.0 + wave * envelope * 80.0)
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_8_BITS

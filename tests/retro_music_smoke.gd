@@ -48,7 +48,7 @@ func run() -> void:
 	music.mix(1.0, false, false)
 	expect(music.muted and game.title_menu.music_muted and music.primary.volume_db <= -70, "P mutes music and title indicator updates")
 	game.tone.play("hit")
-	expect(game.tone.player.playing and game.tone.player.volume_db > -70, "sound effects still sound while music is muted")
+	expect(game.tone.voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing and voice.volume_db > -70), "sound effects still sound while music is muted")
 	tap(KEY_P)
 	music.mix(1.0, false, false)
 	expect(not music.muted and music.primary.volume_db > -30, "P restores the music")

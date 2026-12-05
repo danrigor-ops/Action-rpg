@@ -140,6 +140,12 @@ var hinge_intact := false
 var bladder := false
 var forged := false
 var scrap_taken: Array[bool] = [false, false]
+const STRIKE_BUFFER := 0.115
+var active_gamepad := false
+var reduced_motion := false
+var strike_buffer := 0.0
+var parry_at := Vector2.ZERO
+var parry_time := 0.0
 var attack_time := 0.0
 var swing_facing := Vector2.RIGHT
 var slash_contact := 0 # 0: air, 1: hit, 2: blocked
@@ -192,6 +198,22 @@ func _ready() -> void:
 	bind_key("steam", KEY_V)
 	bind_key("use", KEY_E, KEY_ENTER)
 	bind_key("pause_game", KEY_ESCAPE)
+	bind_key("motion_setting", KEY_F8)
+	bind_pad("left", JOY_BUTTON_DPAD_LEFT)
+	bind_pad("right", JOY_BUTTON_DPAD_RIGHT)
+	bind_pad("up", JOY_BUTTON_DPAD_UP)
+	bind_pad("down", JOY_BUTTON_DPAD_DOWN)
+	bind_axis("left", JOY_AXIS_LEFT_X, -1.0)
+	bind_axis("right", JOY_AXIS_LEFT_X, 1.0)
+	bind_axis("up", JOY_AXIS_LEFT_Y, -1.0)
+	bind_axis("down", JOY_AXIS_LEFT_Y, 1.0)
+	bind_pad("use", JOY_BUTTON_A)
+	bind_pad("strike", JOY_BUTTON_X)
+	bind_pad("dodge", JOY_BUTTON_B)
+	bind_pad("guard", JOY_BUTTON_Y)
+	bind_pad("steam", JOY_BUTTON_RIGHT_SHOULDER)
+	bind_pad("pause_game", JOY_BUTTON_START)
+	bind_pad("motion_setting", JOY_BUTTON_RIGHT_STICK)
 
 func bind_key(action: StringName, first: Key, second: Key = KEY_NONE) -> void:
 	if InputMap.has_action(action):
@@ -203,6 +225,43 @@ func bind_key(action: StringName, first: Key, second: Key = KEY_NONE) -> void:
 		var event := InputEventKey.new()
 		event.physical_keycode = code
 		InputMap.action_add_event(action, event)
+
+func bind_pad(action: StringName, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.device = -1
+	if not InputMap.action_has_event(action, event):
+		InputMap.action_add_event(action, event)
+
+func bind_axis(action: StringName, axis: JoyAxis, direction: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = direction
+	event.device = -1
+	if not InputMap.action_has_event(action, event):
+		InputMap.action_add_event(action, event)
+
+func key_copy(value: String) -> String:
+	if not active_gamepad:
+		return value
+	const PAD_WORDS := {"WASD": "Stick", "E": "A", "Z": "X", "X": "B", "C": "Y",
+		"V": "RB", "M": "View", "T": "LB", "B": "RT", "G": "LT", "R": "L3"}
+	var words := value.split(" ", true)
+	for index in words.size():
+		words[index] = PAD_WORDS.get(words[index], words[index])
+	return " ".join(words)
+
+func request_strike() -> void:
+	if not arms_ready():
+		return
+	# Give chapter-specific attacks (e.g. the Feather Spring cancel) first refusal.
+	if attack_time <= 0.0:
+		strike()
+		if attack_time > 0.0:
+			strike_buffer = 0.0
+			return
+	if 0.0 < maxf(attack_time, evade_time) and maxf(attack_time, evade_time) <= STRIKE_BUFFER:
+		strike_buffer = STRIKE_BUFFER
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(story_interlude):
@@ -218,9 +277,10 @@ func _input(event: InputEvent) -> void:
 			use()
 	elif event.is_action_pressed("pause_game") and not title_screen and not complete:
 		paused = not paused
+		strike_buffer = 0.0
 	elif not title_screen and not paused and not complete and dialogue.is_empty():
 		if event.is_action_pressed("strike"):
-			strike()
+			request_strike()
 		elif event.is_action_pressed("dodge"):
 			dodge()
 		elif event.is_action_pressed("guard"):
@@ -236,6 +296,7 @@ func _physics_process(delta: float) -> void:
 	if paused or complete or not dialogue.is_empty() or is_instance_valid(tape_transfer) or is_instance_valid(story_interlude):
 		return
 	time += delta
+	parry_time = maxf(0, parry_time - delta)
 	attack_time = maxf(0, attack_time - delta)
 	evade_time = maxf(0, evade_time - delta)
 	evade_recovery = maxf(0, evade_recovery - delta)
@@ -253,6 +314,11 @@ func _physics_process(delta: float) -> void:
 	if evade_time > 0:
 		velocity = facing * 217.0
 	move_ray(velocity * delta)
+	if strike_buffer > 0.0:
+		strike_buffer = maxf(0.0, strike_buffer - delta)
+		if strike_buffer > 0.0 and attack_time <= 0.0 and evade_time <= 0.0:
+			strike_buffer = 0.0
+			strike()
 	match step:
 		"mimic":
 			tick_mimic(delta)
@@ -300,10 +366,15 @@ func blocked(point: Vector2) -> bool:
 			)
 	return false
 
+func mark_checkpoint(_id: String) -> void:
+	pass
+
 func enter(next: String, spawn: Vector2) -> void:
 	room = next
 	ray = spawn
 	facing = Vector2.RIGHT
+	strike_buffer = 0.0
+	parry_time = 0.0
 	attack_time = 0.0
 	evade_time = 0.0
 	guard_time = 0.0
@@ -315,9 +386,10 @@ func scene_lines(beat: String) -> Array:
 
 func say_scene(beat: String) -> void:
 	story_scene = beat
+	strike_buffer = 0.0
 	dialogue.clear()
 	for turn in scene_lines(beat):
-		var wrapped := wrap_story_line(turn[1])
+		var wrapped := wrap_story_line(key_copy(turn[1]))
 		for i in range(0, wrapped.size(), 2):
 			dialogue.append([turn[0], wrapped.slice(i, i + 2)])
 	story_page_count = dialogue.size()
@@ -331,6 +403,7 @@ func start_story_interlude(beat: String) -> void:
 		return
 	interludes_seen[beat] = true
 	story_interlude = StoryInterlude.new()
+	story_interlude.gamepad = active_gamepad
 	story_interlude.shot = StoryInterlude.CHAPTER_BEATS[beat]
 	story_interlude.backdrop = room_background()
 	story_interlude.player_at = ray
@@ -420,6 +493,7 @@ func use() -> void:
 		"shop_repair":
 			step = "shop_clock"
 			say_scene("shop_repair")
+			mark_checkpoint("shop")
 		"shop_clock":
 			step = "tape"
 			say_scene("shop_clock")
@@ -432,6 +506,7 @@ func use() -> void:
 			step = "brakka"
 			enter("workshop", Vector2(116, 145))
 			say_scene("workshop_arrival")
+			mark_checkpoint("workshop")
 		"brakka":
 			step = "service_recording"
 			say_scene("brakka_recorder")
@@ -481,6 +556,8 @@ func play_tape_transfer() -> void:
 	if is_instance_valid(tape_transfer):
 		return
 	tape_transfer = TapeTransfer.new()
+	tape_transfer.gamepad = active_gamepad
+	tape_transfer.reduced_motion = reduced_motion
 	tape_transfer.origin = ray
 	tape_transfer.facing = ray_direction_index()
 	tape_transfer.destination = TAPE_LANDING
@@ -526,7 +603,9 @@ func strike() -> void:
 	else:
 		if step == "boss" and aimed_at(boss, 35.0, -0.15):
 			show_slash_contact(boss, true)
-		tone.play("swing")
+			tone.play("blocked")
+		else:
+			tone.play("swing")
 
 func aimed_at(point: Vector2, reach: float, cone: float) -> bool:
 	var offset := point - ray
@@ -546,7 +625,8 @@ func guard() -> void:
 	guard_time = 0.24
 	if step == "mimic" and mimic_state == "tell" and aimed_at(mimic, 33.0, -0.15):
 		finish_mimic(true)
-		announce("Perfect guard!  /  Lid snapped shut", "guard")
+		show_perfect_guard(mimic)
+		announce("Perfect guard!  /  Lid snapped shut", "parry")
 
 func finish_mimic(intact: bool = false) -> void:
 	hinge_intact = intact
@@ -616,7 +696,8 @@ func tick_mimic(delta: float) -> void:
 			if mimic.distance_to(ray) < 14.0:
 				if guard_time > 0 and aimed_at(mimic, 25.0, -0.25):
 					finish_mimic(true)
-					announce("Perfect guard!  /  Lid snapped shut", "guard")
+					show_perfect_guard(mimic)
+					announce("Perfect guard!  /  Lid snapped shut", "parry")
 					return
 				hurt()
 			if mimic_time <= 0:
@@ -697,8 +778,10 @@ func _draw() -> void:
 	if title_screen:
 		return
 	draw_texture(room_background(), Vector2.ZERO)
+	draw_room_atmosphere()
 	draw_room_objects()
 	draw_cast()
+	draw_parry_effect()
 	draw_story_actor()
 	draw_hud()
 	if not dialogue.is_empty():
@@ -707,9 +790,26 @@ func _draw() -> void:
 		return
 	draw_story_prop_hint()
 	if paused:
-		draw_card("Paused", "E or Esc to resume")
+		draw_card("Paused", "A / Start to resume" if active_gamepad else "E / Esc to resume")
+		center_at(134, ("R3" if active_gamepad else "F8") + "  Reduced motion: " + ("On" if reduced_motion else "Off"), 8, MINT)
 	elif complete:
 		draw_completion()
+
+func draw_room_atmosphere() -> void:
+	if reduced_motion:
+		return
+	if room == "shop":
+		# Low-contrast amber reflections beneath the shop counters.
+		for index in range(5):
+			var shine := 0.035 + 0.025 * sin(time * 1.3 + float(index) * 0.8)
+			box(Rect2(50 + index * 2, 97 + index * 3, 51 - index * 4, 1), Color(GOLD, shine))
+			box(Rect2(257 + index * 4, 97 + index * 3, 62 - index * 6, 1), Color(GOLD, shine))
+	elif room.begins_with("f_") or room == "boss":
+		for index in range(9):
+			var x := 25.0 + fposmod(index * 47.0 + time * (4.0 + index % 3), 333.0)
+			var y := 111.0 - fposmod(index * 9.0 + time * (7.0 + index % 4), 45.0)
+			var alpha := 0.14 + 0.12 * sin(time * 2.4 + index)
+			box(Rect2(Vector2(x, y).round(), Vector2.ONE), Color(GOLD, alpha))
 
 func room_background() -> Texture2D:
 	return BACKGROUNDS[room]
@@ -949,6 +1049,23 @@ func draw_ray() -> void:
 	if guard_time > 0:
 		draw_arc(ray.round() - Vector2(0, 5), 12, facing.angle() - 1.0, facing.angle() + 1.0, 9, MINT, 3.0)
 
+func show_perfect_guard(at: Vector2) -> void:
+	parry_time = 0.24
+	parry_at = at - Vector2(0, 6)
+
+func draw_parry_effect() -> void:
+	if parry_time <= 0.0:
+		return
+	var progress := 1.0 - parry_time / 0.24
+	var at := parry_at.round()
+	var reach := roundf(lerpf(7.0, 17.0, progress)) if not reduced_motion else 9.0
+	var color := Color(MINT, 1.0 - progress)
+	draw_polyline(PackedVector2Array([at + Vector2(-reach, 0), at + Vector2(0, -reach),
+		at + Vector2(reach, 0), at + Vector2(0, reach), at + Vector2(-reach, 0)]), color)
+	if not reduced_motion:
+		for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			box(Rect2(at + offset * (reach + 3), Vector2(2, 2)), color)
+
 func show_slash_contact(target: Vector2, blocked: bool = false) -> void:
 	slash_contact = 2 if blocked else 1
 	slash_contact_at = target - Vector2(0, 6)
@@ -994,6 +1111,16 @@ func draw_slash_effect() -> void:
 	var tint := Color("#b4eaf2") if blocked else CREAM
 	var spark_fade := 1.0 - smoothstep(0.30, 0.83, progress)
 	var contact := slash_contact_at.round()
+	if reduced_motion:
+		box(Rect2(contact - Vector2(2, 2), Vector2(4, 4)), Color(tint, spark_fade))
+		return
+	if blocked:
+		var side := swing_facing.orthogonal()
+		var kick := 4.0 + 11.0 * progress
+		for direction in [-1.0, 1.0]:
+			var tip_point: Vector2 = (contact + side * direction * kick).round()
+			draw_line(tip_point, tip_point - swing_facing * 5.0, Color(tint, spark_fade), 1.0)
+		return
 	if progress < 0.28:
 		box(Rect2(contact - Vector2(1, 3), Vector2(2, 6)), Color(tint, spark_fade))
 		box(Rect2(contact - Vector2(3, 1), Vector2(6, 2)), Color(tint, spark_fade))
@@ -1017,7 +1144,7 @@ func draw_hud() -> void:
 	box(Rect2(0, 0, 384, 29), INK)
 	box(Rect2(0, 28, 384, 1), Color("#755146"))
 	label_at(Vector2(11, 12), room_title(), 9, GOLD)
-	label_at(Vector2(11, 24), objective_text(), 8)
+	label_at(Vector2(11, 24), key_copy(objective_text()), 8)
 	for index in range(health_capacity()):
 		var x := float(323 + index * 10)
 		draw_chapter_prop(Art.HEART if index < health else Art.EMPTY_HEART, Vector2(x + 4, 11))
@@ -1037,7 +1164,7 @@ func draw_hud() -> void:
 		else:
 			center_at(189, details, 9, MINT)
 	box(Rect2(0, 199, 384, 17), INK)
-	label_at(Vector2(11, 210), controls_text(), 8)
+	label_at(Vector2(11, 210), key_copy(controls_text()), 8)
 	var gear := gear_text()
 	if not gear.is_empty():
 		label_at(Vector2(304, 210), gear, 8, MINT)
@@ -1082,7 +1209,7 @@ func draw_story_prop_hint() -> void:
 		return
 	var center: Vector2 = prop[0]
 	box(Rect2(center - Vector2(21, 26), Vector2(44, 13)), INK)
-	label_at(center - Vector2(17, 16), "E  Inspect", 8, MINT)
+	label_at(center - Vector2(17, 16), key_copy("E  Inspect"), 8, MINT)
 
 func draw_story_scene() -> void:
 	if CHAPTER_CARDS.has(story_scene) and dialogue.size() == story_page_count:
@@ -1121,7 +1248,7 @@ func draw_dialogue() -> void:
 	elif speaker == "VOICE ON TAPE":
 		draw_tape(Vector2(34, 170), 1.5)
 	label_at(Vector2(58, 160), speaker, 9, GOLD)
-	label_at(Vector2(322, 160), "E  %d/%d" % [story_page_count - dialogue.size() + 1, story_page_count], 8, MINT)
+	label_at(Vector2(322, 160), key_copy("E") + "  %d/%d" % [story_page_count - dialogue.size() + 1, story_page_count], 8, MINT)
 	var row := 174
 	for line in page[1]:
 		label_at(Vector2(58, row), line, 10)

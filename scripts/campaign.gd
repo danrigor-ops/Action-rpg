@@ -91,6 +91,7 @@ var echo_audio := AudioStreamPlayer.new()
 func _ready() -> void:
 	super._ready()
 	bind_key("hook", KEY_B)
+	bind_axis("hook", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	add_child(echo_audio)
 	echo_audio.stream = IronwoodEcho.make_knocks()
 	echo_audio.volume_db = -34.0

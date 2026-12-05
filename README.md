@@ -7,7 +7,8 @@ A six-chapter playable Godot action RPG prototype with an expanded first region.
 Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested in Godot 4.7.2 using the Compatibility renderer. The project needs no add-ons or external assets.
 
 - Choose **Start Game** for the animated Melaka opening, then play Ray’s first evening at the shop. Press **Esc** or **Enter**, or click **Skip**, to go straight to gameplay.
-- Choose **Chapter Select** to jump to a chapter. Press **Esc** to return. Number keys **1–6** are also direct shortcuts.
+- Choose **Continue** to resume the last Chapter 1 checkpoint, or the start of Chapter 2 after leaving Cinder Ward. Checkpoints restore the room and essential progress, not exact position or mid-fight state. Chapters 2–6 do not yet autosave.
+- Choose **Chapter Select** to jump to a chapter without affecting the campaign checkpoint. Press **Esc** to return. Number keys **1–6** are also direct shortcuts.
 - Press **2** to go straight to **The Ironwood Road**, with the Steam Pommel equipped.
 - Press **3** to go straight to **The City of Empty Wells**, with the Steam Pommel and Bridgehook equipped.
 - Press **4–6** to go straight to **The Dragon’s Fine Print**, **The Siege of Flint Keep**, or **Side B**, with the appropriate earlier fittings equipped.
@@ -16,7 +17,7 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | --- | --- |
 | WASD or arrows | Move and aim |
 | E or Enter | Interact or advance dialogue |
-| Z | Swing. A short gold trail shows the direction; warm sparks mean a hit, cool sparks mean a block where applicable. |
+| Z | Swing. A short gold trail shows the direction; warm sparks mean a hit and split blue sparks mean a block. Tapping just before a swing finishes queues the next swing. |
 | X | Dodge |
 | C | Guard. Time it with a creature's tell for a perfect guard. After crafting the Ink Guard, use it to reveal hidden marks. |
 | V | Fire steam after acquiring a pressure tool or the Steam Pommel |
@@ -29,6 +30,9 @@ Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested i
 | Z (hold) | Charge the Rewind Ratchet in the annex after crafting it |
 | Esc | Pause or resume |
 | P | Toggle music (sound effects stay on) |
+| F8 (title or pause) | Toggle reduced motion. Softens teleport effects and removes ambient particles. |
+
+**Controller:** Left stick or D-pad to move, A to interact, X to swing, B to dodge, Y to guard, RB for steam, LB for Walkman, RT for Bridgehook, LT for anchor, View/Back for the furnace map, and Start for pause or cinematic skip. Use L3 for the postgame annex and R3 at the title or pause screen to toggle reduced motion. Button labels use an Xbox-style layout.
 
 Follow the markers for main interactions. Key discoveries in Chapters 2–6 have short pixel-art cutscenes that you can skip with **Esc**, **Space**, or the on-screen **Skip** button. The dialogue remains after a skip. Playing the unlabelled cassette triggers the tape-to-lift cutscene. Press **Esc** or **Space**, or click **Skip**, to jump straight to the lift dialogue. When **E Inspect** appears, you can examine a prop for optional dialogue. Press **E** or **Enter** to advance each story page. Walk over glowing loot to collect it. Face carts or distant rings before using a weapon fitting.
 
@@ -36,7 +40,7 @@ Follow the markers for main interactions. Key discoveries in Chapters 2–6 have
 
 Grimhollow plays its absurdity straight: trolls charge for hearing the toll, a dragon auctions a water system, and a siege captain cannot stand cold toast. Ray and Brakka’s search for Dama, and Ray’s choice about getting home, are still the heart of the story.
 
-**1. A Stranger in the Furnace.** In Melaka, test the customer’s repair, set Uncle’s clock, then listen to the unlabelled cassette. After the lift, help Brakka recover a recording before preparing to enter the furnace. Explore Cinder Ward's market, workshop, and collapsed stair. The Furnace Works has a central hall with Stores, Cooling Gallery, Tool Cage, Salvage Gantry, and Bulkhead branches. Find the tool-cage key in Stores, stop the cooling fan by pushing its trolley onto the plate, and defeat the armoured kettle keeper to borrow the pressure tool. A parry or a dodged lunge exposes its belly. Unbolt the service hatch to connect the tool wing back to Cooling. Steam frees the return wheel and the bulkhead trolley. Both lines must be pressurized to reach the Boiler Basilisk.
+**1. A Stranger in the Furnace.** In Melaka, test the customer’s repair, set Uncle’s clock, then listen to the unlabelled cassette. After the lift, help Brakka recover a recording before preparing to enter the furnace. Explore Cinder Ward's market, workshop, and collapsed stair. The Furnace Works has a central hall with Stores, Cooling Gallery, Tool Cage, Salvage Gantry, and Bulkhead branches. Find the tool-cage key in Stores, stop the cooling fan by pushing its trolley onto the plate, and defeat the armoured kettle keeper to borrow the pressure tool. A parry or a dodged lunge exposes its belly. Unbolt the service hatch to connect the tool wing back to Cooling. Steam frees the return wheel and the bulkhead trolley. Supply opens the feed walk and, once Return is pressurized and the track cleared, the freight lift connects the Gantry with the Bulkhead. Both lines must be pressurized to reach the Boiler Basilisk.
 
 Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, then strike while it is stuck. Inspect the painted fragment in the boiler room before taking the pressure bladder back to Brakka’s workshop. Forge the Steam Pommel with two scrap bronze. The permanent fitting clears the tram depot. Talk to Brakka there before heading to Ironwood Road. You can return from the freight siding before boarding the tram.
 
