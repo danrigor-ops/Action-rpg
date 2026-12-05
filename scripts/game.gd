@@ -556,12 +556,15 @@ func finish_mimic(intact: bool = false) -> void:
 func allows_steam() -> bool:
 	return forged or step in ["cart", "enter_boss", "boss", "bladder", "return", "craft"]
 
+func steam_cycle_time() -> float:
+	return 0.46
+
 func steam() -> void:
 	if not allows_steam():
 		return
 	if steam_recovery > 0:
 		return
-	steam_recovery = 0.46
+	steam_recovery = steam_cycle_time()
 	steam_time = 0.28
 	steam_origin = ray
 	steam_direction = facing

@@ -60,6 +60,12 @@ const ROOM_LINKS := {
 	],
 	"old_pump": [[Vector2(35, 173), "pump_steps", Vector2(312, 125), "Old stair"]],
 }
+const FEED_LINK := Vector2(345, 119)
+const FEED_EXIT := Vector2(49, 101)
+const LIFT_GANTRY := Vector2(338, 163)
+const LIFT_DISPATCH := Vector2(338, 165)
+const GANTRY_COUPLING := Vector2(307, 83)
+const BOSS_BYPASS := Vector2(157, 121)
 const PLATE := Vector2(218, 139)
 const COOL_CART := Vector2(159, 139)
 const GANTRY_CART := Vector2(224, 126)
@@ -107,6 +113,11 @@ var cooling_valve := false
 var dispatch_valve := false
 var bulkhead_clear := false
 var tool_loan := false
+var coupling_found := false
+var coupling_fitted := false
+var bypass_used := false
+var feed_opened_at := -10.0
+var lift_opened_at := -10.0
 var cage_cleared := false
 var service_hatch := false
 var gantry_clear := false
@@ -200,7 +211,16 @@ func links_here() -> Array:
 		if step == "return" and not clock_identified:
 			return []
 		return [[Vector2(31, 161), "f_dispatch", Vector2(317, 123), "Bulkhead"]]
-	return ROOM_LINKS.get(room, [])
+	var links: Array = ROOM_LINKS.get(room, []).duplicate()
+	match room:
+		"f_cooling":
+			links.append([FEED_LINK, "f_dispatch", FEED_EXIT + Vector2(27, 0), "Feed walk"])
+		"f_dispatch":
+			links.append([FEED_EXIT, "f_cooling", FEED_LINK + Vector2(-23, 0), "Feed walk"])
+			links.append([LIFT_DISPATCH, "f_gantry", LIFT_GANTRY + Vector2(-20, 0), "Freight lift"])
+		"f_gantry":
+			links.append([LIFT_GANTRY, "f_dispatch", LIFT_DISPATCH + Vector2(-20, 0), "Freight lift"])
+	return links
 
 func actions_here() -> Array:
 	match room:
@@ -219,7 +239,10 @@ func actions_here() -> Array:
 			return [[Vector2(311, 100), "loan", "Pressure tool"],
 				[Vector2(296, 167), "hatch", "Unbolt hatch"]]
 		"f_gantry":
-			return [[Vector2(299, 124), "gantry_chest", "Heart shard"]]
+			var actions := [[Vector2(299, 124), "gantry_chest", "Heart shard"]]
+			if gantry_clear and not coupling_found:
+				actions.append([GANTRY_COUPLING, "coupling", "Salvage locker"])
+			return actions
 		"f_dispatch":
 			return [[Vector2(158, 101), "return_valve", "Return valve"]]
 		"pump_steps":
@@ -287,6 +310,15 @@ func use() -> void:
 
 func take_cinder_link(link: Array) -> void:
 	var destination: String = link[1]
+	match link[3]:
+		"Feed walk":
+			if not cooling_valve:
+				announce("Supply pressure raises this shutter.", "interact")
+				return
+		"Freight lift":
+			if not furnace_lift_ready():
+				announce("Freight lift needs both pressure lines and a clear track.", "interact")
+				return
 	if destination == "f_pressure" and room == "f_hall" and not stores_key:
 		say_scene("cinder_locked_cage")
 		return
@@ -307,10 +339,12 @@ func take_cinder_link(link: Array) -> void:
 		step = "boss"
 		boss = BOSS_HOME
 		boss_health = 3
+		valve_open = false
+		bypass_used = false
 		boss_state = "idle"
 		boss_time = 1.4
 		go_cinder(destination, link[2])
-		say_scene("basilisk_intro")
+		say_scene("cinder_basilisk_intro")
 		return
 	if destination == "tram":
 		if not forged or not depot_clear:
@@ -366,7 +400,9 @@ func perform_cinder_action(action: String) -> void:
 				say_scene("cinder_fan_hint")
 			elif not cooling_valve:
 				cooling_valve = true
-				announce("Supply line pressurized", "steam")
+				feed_opened_at = time
+				note_lift_change()
+				announce("Supply pressurized. Feed walk shutter opening.", "steam")
 		"loan":
 			if not cage_cleared:
 				announce("The cage keeper is still guarding it.", "interact")
@@ -390,6 +426,14 @@ func perform_cinder_action(action: String) -> void:
 			elif not gantry_reward:
 				gantry_reward = true
 				collect_heart_shard()
+		"coupling":
+			if not gantry_clear or coupling_found:
+				return
+			if not furnace_lift_ready():
+				announce("The locker latch shares the freight lift's pressure line.", "interact")
+				return
+			coupling_found = true
+			say_scene("cinder_coupling_found")
 		"broken_stair":
 			say_scene("cinder_stair_hint")
 		"pump":
@@ -408,6 +452,11 @@ func perform_cinder_action(action: String) -> void:
 				hub_walkman_ready = true
 				health = health_capacity()
 				say_scene("cinder_forge")
+				if coupling_found:
+					announce("Optional: use the bench again to fit your coupling.", "craft")
+			elif forged and coupling_found and not coupling_fitted:
+				coupling_fitted = true
+				say_scene("cinder_coupling_fitted")
 			elif tool_loan and not hub_walkman_ready:
 				say_scene("cinder_walkman_repair")
 				hub_walkman_ready = true
@@ -439,6 +488,16 @@ func shift_old_stair() -> void:
 	else:
 		announce("Present stair. The restored beam remains.", "bell")
 
+func furnace_lift_ready() -> bool:
+	return cooling_valve and dispatch_valve and bulkhead_clear
+
+func note_lift_change() -> void:
+	if furnace_lift_ready():
+		lift_opened_at = time
+
+func steam_cycle_time() -> float:
+	return 0.32 if coupling_fitted else super.steam_cycle_time()
+
 func allows_steam() -> bool:
 	return tool_loan or super.allows_steam()
 
@@ -449,12 +508,24 @@ func steam() -> void:
 		return
 	match room:
 		"f_dispatch":
-			if aimed_at(Vector2(158, 101), 55.0, 0.65):
+			if not dispatch_valve and aimed_at(Vector2(158, 101), 55.0, 0.65):
 				dispatch_valve = true
-				announce("Return line pressurized", "steam")
-			elif aimed_at(DISPATCH_CART, 58.0, 0.62):
+				note_lift_change()
+				announce("Return pressurized. Check the freight lift.", "steam")
+			elif not bulkhead_clear and aimed_at(DISPATCH_CART, 58.0, 0.62):
 				bulkhead_clear = true
+				note_lift_change()
 				announce("Bulkhead track cleared", "hit")
+		"boss":
+			if step == "boss" and furnace_lift_ready() and not bypass_used and aimed_at(BOSS_BYPASS, 57.0, 0.57):
+				if boss_state == "tell":
+					bypass_used = true
+					valve_open = true
+					boss_direction = Vector2.RIGHT
+					boss_aim_locked = true
+					announce("Bypass fired! The firing lane is open.", "steam")
+				else:
+					announce("Fire at the bypass when the foreman winds up.", "interact")
 		"f_gantry":
 			if aimed_at(GANTRY_CART, 58.0, 0.62):
 				gantry_clear = true
@@ -561,7 +632,11 @@ func tick_cage_guard(delta: float) -> void:
 
 func hurt() -> void:
 	if not cinder_active or room == "boss":
+		var retry_basilisk := cinder_active and step == "boss" and health == 1 and invulnerable <= 0.0
 		super.hurt()
+		if retry_basilisk:
+			bypass_used = false
+			valve_open = false
 		return
 	if invulnerable > 0.0:
 		return
@@ -593,7 +668,11 @@ func objective_text() -> String:
 	if bladder:
 		return "Bring the pressure bladder to Brakka's workshop. M Map"
 	if tool_loan:
-		return "Pressurize both lines, then clear the boiler bulkhead. M Map"
+		if not cooling_valve:
+			return "Get supply pressure from Cooling to open the feed walk. M Map"
+		if not dispatch_valve or not bulkhead_clear:
+			return "At the Bulkhead: pressurize Return and clear the track. M Map"
+		return "The boiler door and freight lift are open. M Map"
 	return "Find a way to the borrowed pressure tool. M Map"
 
 func controls_text() -> String:
@@ -615,13 +694,22 @@ func draw_room_objects() -> void:
 		return
 	if room == "boss":
 		super.draw_room_objects()
+		if step == "boss" and furnace_lift_ready():
+			draw_wheel(BOSS_BYPASS, not bypass_used, 0.8)
+			label_at(BOSS_BYPASS + Vector2(-19, -18), "BYPASS", 7, MINT if not bypass_used else CREAM)
+			if boss_state == "tell" and not bypass_used:
+				draw_arc(BOSS_BYPASS + Vector2(0, -6), 12.0, 0, TAU, 16, MINT, 1.0)
 		if step == "return":
 			draw_door(Vector2(31, 161))
 		return
 	for entry in FURNACE_DECOR.get(room, []):
 		draw_furnace_prop(entry[0], entry[1])
 	for link in links_here():
-		if link[1] == "tram" and not depot_clear:
+		if link[3] == "Feed walk" or link[3] == "Freight lift":
+			var feed: bool = link[3] == "Feed walk"
+			draw_pressure_door(link[0], cooling_valve if feed else furnace_lift_ready(),
+				feed_opened_at if feed else lift_opened_at)
+		elif link[1] == "tram" and not depot_clear:
 			draw_chapter_prop(Art.SHUTTER, link[0] - Vector2(0, 7), Vector2(45, 45))
 		else:
 			draw_door(link[0])
@@ -658,6 +746,9 @@ func draw_room_objects() -> void:
 		"f_gantry":
 			draw_cart(GANTRY_CART - Vector2(0, 38) if gantry_clear else GANTRY_CART)
 			draw_chest(Vector2(299, 124), gantry_reward)
+			draw_furnace_prop(PROP_CRATE, GANTRY_COUPLING, CREAM if coupling_found else GOLD)
+			if gantry_clear and furnace_lift_ready() and not coupling_found:
+				box(Rect2(GANTRY_COUPLING + Vector2(-1, -15 + roundf(sin(time * 7.0))), Vector2(3, 2)), MINT)
 		"pump_steps":
 			if spring_repaired:
 				for at in [166, 192, 218, 244]:
@@ -675,6 +766,17 @@ func draw_room_objects() -> void:
 				draw_barrier(250, 72, 183)
 			draw_chest(Vector2(292, 117), pump_reward)
 	draw_marker(target())
+
+func draw_pressure_door(at: Vector2, opened: bool, opened_at: float) -> void:
+	draw_door(at)
+	var slide := clampf((time - opened_at) * 1.8, 0.0, 1.0) if opened else 0.0
+	if slide < 1.0:
+		draw_chapter_prop(Art.SHUTTER, at - Vector2(0, 5 + 24 * slide), Vector2(33, 37))
+	if opened and slide < 1.0:
+		for index in range(6):
+			var x := (index * 13) % 27 - 13
+			box(Rect2(at + Vector2(x, -7 - roundf(slide * (8 + index * 2))), Vector2(2, 2)), MINT)
+	box(Rect2(at + Vector2(12, -13), Vector2(3, 3)), MINT if opened else Color("#e28a5c"))
 
 func draw_market() -> void:
 	var speaking: bool = not dialogue.is_empty() and dialogue.front()[0] == "RATION VENDOR"
@@ -736,10 +838,15 @@ func draw_cinder_map() -> void:
 	draw_rect(Rect2(9, 34, 366, 162), GOLD, false)
 	label_at(Vector2(17, 46), "CINDER WARD & FURNACE WORKS", 10, GOLD)
 	label_at(Vector2(230, 46), "M / E / ESC  Close", 8, MINT)
-	for edge in MAP_CONNECTIONS:
+	var edges := MAP_CONNECTIONS.duplicate()
+	if cooling_valve and visited.has("f_cooling"):
+		edges.append(["f_cooling", "f_dispatch"])
+	if furnace_lift_ready() and visited.has("f_dispatch"):
+		edges.append(["f_dispatch", "f_gantry"])
+	for edge in edges:
 		var from: Vector2 = ROOM_MAP[edge[0]] * Vector2(1, 0.59) + Vector2(0, 49)
 		var to: Vector2 = ROOM_MAP[edge[1]] * Vector2(1, 0.59) + Vector2(0, 49)
-		draw_line(from + Vector2(45, 9), to + Vector2(45, 9), Color("#66535f"), 1)
+		draw_line(from + Vector2(45, 9), to + Vector2(45, 9), Color("#66535f") if MAP_CONNECTIONS.has(edge) else MINT, 1)
 	for key in ROOM_MAP:
 		var top: Vector2 = ROOM_MAP[key] * Vector2(1, 0.59) + Vector2(0, 49)
 		var is_current: bool = room == key

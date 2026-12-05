@@ -329,9 +329,24 @@ const SCENES := {
 		["RAY", "Tool cage. The door's locked."],
 		["BRAKKA", "The foreman kept the key in Stores, west side of the hall. He never trusted a kettle with a key."],
 	],
+	"cinder_basilisk_intro": [
+		["BOILER BASILISK", "HSSS! NO UNAUTHORISED LUNCH BREAKS!"],
+		["BRAKKA", "Open the furnace wheel and bait him onto the scorch marks. Or fire steam at the green bypass while he's winding up. That one's good for one shot."],
+		["RAY", "Who designed the safety switch to aim the foreman?"],
+		["BRAKKA", "Mum. There used to be two foremen."],
+	],
+	"cinder_coupling_found": [
+		["RAY", "Quick-release coupling. Says 'experimental', then someone crossed that out and wrote 'mostly fine'."],
+		["BRAKKA", "Mum's handwriting. Bring it to my bench after we forge your Pommel. It'll let you fire again sooner."],
+	],
+	"cinder_coupling_fitted": [
+		["BRAKKA", "Try the trigger now. Less waiting between blasts. Same pressure."],
+		["RAY", "Can I have a warranty?"],
+		["BRAKKA", "You can have the tin."],
+	],
 	"cinder_bulkhead_locked": [
-		["BRAKKA", "The boiler door needs pressure in both lines. Supply comes from Cooling. Return is the wheel in this room. Then clear that trolley."],
-		["RAY", "The panel in the hall shows which line is missing. Good."],
+		["BRAKKA", "The boiler door needs both lines. Cooling feeds Supply. This wheel handles Return. Both lines power the freight lift too, once that trolley's out of the way."],
+		["RAY", "There's a feed walk from Cooling. We don't have to go through the hall again."],
 	],
 	"cinder_depot_locked": [
 		["BRAKKA", "We'll need the permanent Steam Pommel to shift that depot barrier. The borrowed tool won't do it."],
