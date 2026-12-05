@@ -237,7 +237,7 @@ func tick_crumbs(delta: float) -> void:
 			crumbs_state = "tell"
 			crumbs_time = 1.55
 			dive_target = ray
-			tone.play("charge")
+			tone.play("crumbs_cluck")
 		"tell":
 			crumbs_state = "dive"
 			crumbs_time = 0.27
@@ -287,7 +287,11 @@ func objective_text() -> String:
 		"enter_flint_court": return "Proceed to the courtyard."
 		"crumbs_intro": return "Approach Sir Crumbs."
 		"crumbs_fight":
-			return "Hit Sir Crumbs while he eats!" if crumbs_state == "landed" else "Press E at the toaster when Sir Crumbs winds up."
+			match crumbs_state:
+				"tell": return "Sir Crumbs is lining up. Press E at the toaster!"
+				"bait": return "The toast is up. Get beside the perch."
+				"landed": return "Hit Sir Crumbs while he eats!"
+				_: return "Get to the toaster before Sir Crumbs lines up a dive."
 		"feather_loot": return "Collect the feather."
 		"craft_feather": return "Fit the Feather Spring at Brakka's bench."
 		"enter_rampart": return "Take the east rampart exit."

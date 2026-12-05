@@ -7,7 +7,7 @@ A six-chapter playable Godot action RPG prototype with an expanded first region.
 Unzip the project, import `project.godot` in Godot 4, and press **F5**. Tested in Godot 4.7.2 using the Compatibility renderer. The project needs no add-ons or external assets.
 
 - Choose **Start Game** for the animated Melaka opening, then play Ray’s first evening at the shop. Press **Esc** or **Enter**, or click **Skip**, to go straight to gameplay.
-- Choose **Continue** to resume the last Chapter 1 checkpoint, or the start of Chapter 2 after leaving Cinder Ward. Checkpoints restore the room and essential progress, not exact position or mid-fight state. Chapters 2–6 do not yet autosave.
+- Choose **Continue** to resume the most recent checkpoint. All six chapters and the bonus annex autosave at safe arrivals and story milestones. Progress, fittings, and key loot are retained; a fight or timed crossing restarts from a safe point. Older Chapter 1 saves still load.
 - Choose **Chapter Select** to jump to a chapter without affecting the campaign checkpoint. Press **Esc** to return. Number keys **1–6** are also direct shortcuts.
 - Press **2** to go straight to **The Ironwood Road**, with the Steam Pommel equipped.
 - Press **3** to go straight to **The City of Empty Wells**, with the Steam Pommel and Bridgehook equipped.
@@ -50,11 +50,11 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 
 **3. The City of Empty Wells.** Use both weapon fittings to reach the Drowned Guildhall and free Dama. At the Three-Well Court, watch the marked ripples. Dodge out of the slap radius or guard just before impact, then strike the exposed arm. Bring the ink pearl to Dama's workbench. The Ink Guard can interrupt the cistern wisp and expose a hidden survey mark that opens the crown engine's test window.
 
-**4. The Dragon’s Fine Print.** Reveal the erased ledger entry with the Ink Guard and hook the catwalk to reach the auction. Guard or dodge the flaming invoices, move away from marked lots, then strike when the Auditor Wyrm’s stamp jams. Collect the counterweight and pressure regulator. After crafting the Counterweight Core, use the dry bank to get beside each drain latch, step into the channel, and press E while holding G.
+**4. The Dragon’s Fine Print.** Reveal the erased ledger entry with the Ink Guard and hook the catwalk to reach the auction. Guard or dodge the flaming invoices, move away from marked lots, then strike when the Auditor Wyrm’s stamp jams. While the notice is up, you can also file a counterclaim at the desk and make the Wyrm repossess its own paperwork. Collect the counterweight and pressure regulator. After crafting the Counterweight Core, use the dry bank to get beside each drain latch, step into the channel, and press E while holding G.
 
 **5. The Siege of Flint Keep.** Install the regulator and anchor beside the sluice to get water flowing. When Sir Crumbs prepares to dive, use the toast launcher to bring him down and strike while he eats. Craft the Feather Spring and use a dodge strike to release the east rampart bridge.
 
-**6. Side B.** Use the Walkman to restore the broken landing. Dodge the Minute Moth’s early shadow, match its era, and strike while it is exposed. Pull the clutch in the earlier era, then take the upper passage before the crossing closes. Play the cassette at the shop counter to finish the campaign.
+**6. Side B.** Use the Walkman to restore the broken landing. Dodge the Minute Moth’s early shadow, match its era, and strike while it is exposed. Show Varruk what the intake is doing to Melaka, then pull the clutch in the earlier era. After Brakka’s farewell, take the upper passage before the crossing closes. Play the cassette at the shop counter to finish the campaign.
 
 **Postgame.** From the ending screen, press R to open the Clockwork Annex. Craft the Rewind Ratchet from the Minute Moth’s cocoon, then hold Z while facing the loose beam to restore the crossing to the hidden cache.
 
@@ -73,7 +73,8 @@ Open the boiler's valve and lure the Basilisk down the stripe. Dodge sideways, t
 - `scripts/tape_transfer.gd` draws Ray’s cassette-to-lift teleport with native pixel effects and controlled input handoff.
 - `scripts/story_interlude.gd` draws the later chapters’ story scenes; each chapter supplies its own dialogue and keeps its quest triggers.
 - `scripts/story.gd` holds the dialogue in gameplay order, including optional inspections and retry hints.
-- `scripts/tone.gd` generates the sound effects.
+- `scripts/tone.gd` generates combat cues and regional ambience.
+- `scripts/campaign_checkpoints.gd` defines safe resume points for Chapters 2–6 and the annex.
 - `scripts/retro_music.gd` mixes the original retro soundtrack. See `audio/music/README.md` for the track list and editable synthesizer.
 - `art/chapter1/` documents the custom props, portraits, and retextured environments; the CC0 common props remain separately credited.
 - `art/` contains the pixel-art backgrounds and sprites.

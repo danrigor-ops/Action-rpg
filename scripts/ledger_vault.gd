@@ -77,6 +77,7 @@ const REGISTRY_DOOR := Vector2(344, 119)
 const AUCTION_RING := Vector2(228, 123)
 const AUCTION_DOOR := Vector2(351, 122)
 const WYRM_INTRO := Vector2(102, 140)
+const COUNTER_CLAIM := Vector2(148, 153)
 const WYRM_SEAT := Vector2(192, 116)
 const COUNTERWEIGHT_DROP := Vector2(207, 132)
 const REGULATOR := Vector2(327, 105)
@@ -179,6 +180,9 @@ func target() -> Vector2:
 		"enter_catwalk": return REGISTRY_DOOR
 		"enter_auction": return AUCTION_DOOR
 		"wyrm_intro": return WYRM_INTRO
+		"wyrm_fight":
+			if wyrm_state == "notice":
+				return COUNTER_CLAIM
 		"take_regulator": return REGULATOR
 		"craft_counterweight": return VAULT_BENCH
 		"enter_drain": return DRAIN_DOOR
@@ -207,6 +211,13 @@ func use() -> void:
 		"wyrm_intro":
 			step = "wyrm_fight"
 			say_scene("wyrm_intro")
+		"wyrm_fight":
+			if wyrm_state == "notice":
+				wyrm_state = "open"
+				wyrm_timer = 2.6
+				invoices.clear()
+				invoice_velocity.clear()
+				announce("Self-stamped! The Wyrm just repossessed its own desk.", "stamp_jam")
 		"take_regulator":
 			has_regulator = true
 			step = "craft_counterweight"
@@ -305,7 +316,7 @@ func tick_wyrm(delta: float) -> void:
 			invoice_target = WYRM_SEAT.direction_to(ray)
 			if invoice_target.is_zero_approx():
 				invoice_target = Vector2.DOWN
-			tone.play("charge")
+			tone.play("paper_warning")
 		"invoice":
 			for offset in [-0.34, 0.0, 0.34]:
 				invoices.append(WYRM_SEAT + invoice_target * 17.0)
@@ -320,7 +331,7 @@ func tick_wyrm(delta: float) -> void:
 		"seized":
 			wyrm_state = "open"
 			wyrm_timer = 2.6
-			announce("The stamp jammed. Strike the clasp!", "guard")
+			announce("The stamp jammed. Strike the clasp!", "stamp_jam")
 		"open":
 			next_wyrm_round()
 
@@ -385,7 +396,8 @@ func objective_text() -> String:
 		"wyrm_intro": return "Show the ledger to the Auditor Wyrm."
 		"wyrm_fight":
 			match wyrm_state:
-				"notice", "seized": return "Repossession! Clear the marked floor."
+				"notice": return "Clear the marked lots, or file a claim at the desk."
+				"seized": return "Repossession! Keep off the stamped floor."
 				"open": return "Stamp jammed! Strike the clasp."
 				_: return "Dodge flaming invoices or block with Ink Guard."
 		"collect_weight": return "Collect the Wyrm's counterweight."
@@ -488,6 +500,10 @@ func draw_auction() -> void:
 					for x in range(int(lot.position.x) + 5, int(lot.end.x) - 5, 15):
 						draw_line(Vector2(x, y), Vector2(x + 8, y + 4), Color("#624154"), 1.0)
 			label_at(lot.get_center() - Vector2(42, 0), "REPOSSESSED" if wyrm_state == "seized" else "SEIZURE NOTICE", 9, CREAM)
+	if wyrm_state == "notice":
+		box(Rect2(COUNTER_CLAIM - Vector2(11, 14), Vector2(22, 13)), Color("#402936"))
+		draw_rect(Rect2(COUNTER_CLAIM - Vector2(11, 14), Vector2(22, 13)), GOLD, false)
+		label_at(COUNTER_CLAIM + Vector2(-21, 7), key_copy("E  File claim"), 7, GOLD)
 	if wyrm_state == "invoice":
 		for i in range(3):
 			var dot := (WYRM_SEAT + invoice_target * (28 + i * 10)).round()

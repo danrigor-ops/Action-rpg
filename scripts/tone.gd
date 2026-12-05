@@ -2,6 +2,9 @@ extends Node
 
 const SAMPLE_RATE := 22050
 const NOTES := {
+	"twin_knock": [96.0, 94.0, 173.0], "well_ripple": [294.0, 215.0, 160.0],
+	"paper_warning": [322.0, 263.0, 180.0], "stamp_jam": [98.0, 410.0],
+	"crumbs_cluck": [393.0, 486.0, 271.0], "moth_shadow": [740.0, 445.0, 221.0],
 	"menu_move": [494.0], "menu_ok": [494.0, 659.0],
 	"blocked": [308.0, 233.0], "parry": [520.0, 782.0, 1174.0],
 	"pressure_clank": [92.0, 142.0, 96.0], "pressure_release": [120.0, 89.0],
@@ -31,6 +34,11 @@ func _ready() -> void:
 		effects[cue] = make_stream(NOTES[cue], cue)
 	beds["rain"] = make_bed(true)
 	beds["furnace"] = make_bed(false)
+	beds["rail"] = make_region_bed(98.0, 3, 3)
+	beds["water"] = make_region_bed(58.0, 2, 7)
+	beds["vault"] = make_region_bed(71.0, 6, 11)
+	beds["keep"] = make_region_bed(89.0, 4, 17)
+	beds["tower"] = make_region_bed(44.0, 8, 31)
 
 func play(cue: String) -> void:
 	if not effects.has(cue):
@@ -79,6 +87,28 @@ func make_bed(rain: bool) -> AudioStreamWAV:
 	stream.loop_end = frames
 	return stream
 
+func make_region_bed(pitch: float, rhythm: int, seed_value: int) -> AudioStreamWAV:
+	const RATE := 11025
+	const FRAMES := RATE * 2
+	var data := PackedByteArray()
+	data.resize(FRAMES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var partial := roundf(pitch * 2.0)
+	for i in range(FRAMES):
+		var angle := TAU * i / float(FRAMES)
+		var pulse := pow(0.5 + 0.5 * cos(angle * rhythm), 5.0)
+		var undercurrent := sin(angle * partial) * 0.18 + sin(angle * (partial * 1.0 + 2.0)) * 0.14
+		var tick := (rng.randf_range(-1.0, 1.0) * 0.25 + sin(angle * partial * 3.0) * 0.14) * pulse
+		data[i] = int(128.0 + 85.0 * (undercurrent + tick))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_8_BITS
+	stream.mix_rate = RATE
+	stream.data = data
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = FRAMES
+	return stream
+
 func make_stream(notes: Array, cue: String) -> AudioStreamWAV:
 	var frames_per_note := int(SAMPLE_RATE * 0.063)
 	var data := PackedByteArray()
@@ -89,10 +119,10 @@ func make_stream(notes: Array, cue: String) -> AudioStreamWAV:
 			var phase := float(index) * frequency / SAMPLE_RATE
 			var envelope := minf(float(index) / 80.0, 1.0) * pow(1.0 - float(index) / frames_per_note, 0.75)
 			var wave := 1.0 if fposmod(phase, 1.0) < 0.33 else -1.0
-			if cue in ["blocked", "hit", "pressure_clank", "pressure_release"]:
+			if cue in ["blocked", "hit", "pressure_clank", "pressure_release", "paper_warning", "stamp_jam", "twin_knock"]:
 				var grit := (float((index * 73 + index * index * 29) % 127) / 63.0 - 1.0)
 				wave = 0.46 * wave + 0.25 * sin(TAU * phase * 2.76) + 0.29 * grit * (1.0 - float(index) / frames_per_note)
-			elif cue == "parry":
+			elif cue in ["parry", "well_ripple", "moth_shadow"]:
 				wave = 0.67 * sin(TAU * phase) + 0.33 * sin(TAU * phase * 3.0)
 			data[number * frames_per_note + index] = int(128.0 + wave * envelope * 80.0)
 	var stream := AudioStreamWAV.new()

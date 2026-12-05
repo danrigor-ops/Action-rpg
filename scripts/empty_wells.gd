@@ -253,14 +253,15 @@ func tick_kraken(delta: float) -> void:
 		"rest":
 			kraken_state = "ripple"
 			kraken_time = 1.85 if kraken_hp > 1 else 1.35
-			tone.play("charge")
+			tone.play("well_ripple")
 		"ripple":
 			kraken_state = "slap"
 			kraken_time = 0.20
 			if ray.distance_to(active_well()) < 38.0:
 				if guard_time > 0.0:
 					expose_kraken(2.35)
-					announce("Perfect guard! The arm is open.", "guard")
+					show_perfect_guard(active_well())
+					announce("Perfect guard! The arm is open.", "parry")
 				else:
 					hurt()
 		"slap":
@@ -320,7 +321,9 @@ func objective_text() -> String:
 		"kraken_fight":
 			if kraken_state == "open":
 				return "The arm is down. Move in and swing!"
-			return "Watch the ripples. Guard or dodge the slap."
+			if kraken_state == "ripple":
+				return "A well is rippling. Guard or move clear!"
+			return "Watch the wells for the next ripple."
 		"kraken_loot": return "Pick up the Kraken's ink pearl."
 		"leave_court": return "Take the pearl to Dama's workbench."
 		"craft_ink": return "Fit the Ink Guard at the cistern bench."

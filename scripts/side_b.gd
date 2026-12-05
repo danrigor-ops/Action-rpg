@@ -25,6 +25,7 @@ const TOWER_DOOR := Vector2(350, 124)
 const MOTH_INTRO := Vector2(66, 140)
 const CLOCK_PADS: Array[Vector2] = [Vector2(99, 108), Vector2(282, 110), Vector2(190, 116)]
 const CLUTCH_DOOR := Vector2(350, 148)
+const FLOOD_GAUGE := Vector2(104, 96)
 const CLUTCH := Vector2(174, 124)
 const RETURN_PORTAL := Vector2(348, 123)
 const SHOP_COUNTER := Vector2(291, 107)
@@ -33,6 +34,7 @@ const ANNEX_CACHE := Vector2(320, 123)
 const CLOCK_COLOR := Color("#c7b7e9")
 
 var chapter_six := false
+var farewell_seen := false
 var past := false
 var walkman_cd := 0.0
 var moth_hp := 3
@@ -68,10 +70,20 @@ func _process(delta: float) -> void:
 	music.mix(delta, not cinematic and not dialogue.is_empty(), paused)
 	var bed := ""
 	if not cinematic and not title_screen and not complete:
-		if room == "shop":
+		if room in ["shop", "return_shop"]:
 			bed = "rain"
 		elif room in ["lift", "boss"] or room.begins_with("f_"):
 			bed = "furnace"
+		elif room in ["tram", "depot", "ironwood", "signal"]:
+			bed = "rail"
+		elif room in ["empty_wells", "old_waterworks", "guildhall", "kraken_court", "memory_cistern"]:
+			bed = "water"
+		elif room in ["ledger_registry", "vault_catwalk", "wyrm_auction", "vault_drain"]:
+			bed = "vault"
+		elif room.begins_with("flint_"):
+			bed = "keep"
+		elif room.begins_with("clock_") or room in ["clutch_room", "ratchet_annex"]:
+			bed = "tower"
 	tone.mix_ambience(bed, delta, paused or not dialogue.is_empty())
 
 func music_cue() -> String:
@@ -211,7 +223,7 @@ func blocked(point: Vector2) -> bool:
 		"clutch_room":
 			if step == "return_countdown" and point.x >= 224.0 and point.x <= 255.0:
 				return absf(point.y - 94.0) > 14.0
-			return point.x >= 224.0 and step == "stop_clutch"
+			return point.x >= 224.0 and step in ["verify_melaka", "stop_clutch"]
 		"return_shop":
 			return Rect2(30, 66, 87, 34).has_point(point) or Rect2(245, 66, 103, 34).has_point(point)
 		"ratchet_annex":
@@ -226,6 +238,7 @@ func target() -> Vector2:
 		"tower_crossing": return TOWER_DOOR
 		"moth_intro": return MOTH_INTRO
 		"clutch_access": return CLUTCH_DOOR
+		"verify_melaka": return FLOOD_GAUGE
 		"stop_clutch": return CLUTCH
 		"return_countdown": return RETURN_PORTAL
 		"end_tape": return SHOP_COUNTER
@@ -248,10 +261,13 @@ func use() -> void:
 			step = "moth_fight"
 			say_scene("moth_intro")
 		"clutch_access":
-			step = "stop_clutch"
+			step = "verify_melaka"
 			past = false
 			enter("clutch_room", Vector2(53, 145))
 			say_scene("clutch_meeting")
+		"verify_melaka":
+			step = "stop_clutch"
+			say_scene("clutch_evidence")
 		"stop_clutch":
 			if not past:
 				announce("Play the earlier tower with T first", "interact")
@@ -259,6 +275,9 @@ func use() -> void:
 			step = "return_countdown"
 			portal_time = 18.0
 			announce("Clutch stopped. Take the upper passage home.", "clear")
+			if not farewell_seen:
+				farewell_seen = true
+				say_scene("clutch_farewell")
 		"return_countdown":
 			step = "end_tape"
 			past = false
@@ -314,7 +333,7 @@ func tick_moth(delta: float) -> void:
 			moth_state = "tell"
 			moth_time = 1.10 if moth_hp > 1 else 0.85
 			moth_shadow = ray
-			tone.play("charge")
+			tone.play("moth_shadow")
 		"tell":
 			moth_state = "hit"
 			moth_time = 0.18
@@ -387,9 +406,10 @@ func objective_text() -> String:
 		"moth_fight":
 			if moth_state == "open":
 				return "Wrong era. Press T." if past != moth_in_past() else "Minute Moth exposed. Strike!"
-			return "Dodge the shadow before it lands."
+			return "Move out of the circle before the moth lands!" if moth_state == "tell" else "Watch for the first shadow."
 		"cocoon_pickup": return "Recover the clockwork cocoon."
 		"clutch_access": return "Take the door to the clutch room."
+		"verify_melaka": return "Check the intake viewer. Show Varruk where the water goes."
 		"stop_clutch": return "Press T for the earlier era, then pull the clutch."
 		"return_countdown": return "Take the upper passage to the crossing.  %02ds" % ceili(portal_time)
 		"end_tape": return "Play the cassette at the shop counter."
@@ -411,9 +431,9 @@ func gear_text() -> String:
 func draw_completion() -> void:
 	match step:
 		"story_complete":
-			draw_card("The End", "E  Title screen     R  Clockwork annex")
+			draw_card("The End", key_copy("E  Title screen     R  Clockwork annex"))
 		"annex_complete":
-			draw_card("Clockwork cache recovered", "Press E for the title screen.")
+			draw_card("Clockwork cache recovered", key_copy("Press E for the title screen."))
 		_:
 			super.draw_completion()
 
@@ -511,6 +531,8 @@ func draw_cog(at: Vector2, radius: float, motion: float) -> void:
 
 func draw_earlier_tower() -> void:
 	box(Rect2(0, 29, 384, 170), Color("#6c9dba14"))
+	if reduced_motion:
+		return
 	for i in range(15):
 		var x := fposmod(i * 79.0, 373.0) + 5.0
 		var y := 190.0 - fposmod(i * 19.0 + time * (8.0 + i % 4), 149.0)
@@ -538,7 +560,13 @@ func draw_tape_light(at: Vector2) -> void:
 	draw_line(at, at - Vector2(0, length), Color(MINT, 0.33))
 
 func draw_clutch() -> void:
-	var running := step == "stop_clutch"
+	var running := step in ["verify_melaka", "stop_clutch"]
+	var viewer := Rect2(FLOOD_GAUGE - Vector2(13, 14), Vector2(26, 19))
+	box(viewer, Color("#292137"))
+	draw_rect(viewer, GOLD, false)
+	var level := 5.0 if step == "verify_melaka" else 10.0
+	box(Rect2(viewer.position + Vector2(3, 15 - level), Vector2(20, level)), Color("#507f91"))
+	label_at(FLOOD_GAUGE + Vector2(-15, 14), "INTAKE", 7, MINT)
 	draw_cog(CLUTCH + Vector2(-1, -5), 12.0, time if running else 0.34)
 	draw_line(CLUTCH - Vector2(0, 4), CLUTCH + Vector2(8, -12) if running else CLUTCH + Vector2(11, 2), GOLD, 3)
 	if running:
@@ -597,7 +625,7 @@ func draw_cast() -> void:
 	draw_ray()
 
 func draw_story_actor() -> void:
-	if not chapter_six or room != "clutch_room" or step not in ["stop_clutch", "return_countdown"]:
+	if not chapter_six or room != "clutch_room" or step not in ["verify_melaka", "stop_clutch", "return_countdown"]:
 		super.draw_story_actor()
 		return
 	var king_pose := 0

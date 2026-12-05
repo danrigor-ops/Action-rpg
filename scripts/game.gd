@@ -810,6 +810,20 @@ func draw_room_atmosphere() -> void:
 			var y := 111.0 - fposmod(index * 9.0 + time * (7.0 + index % 4), 45.0)
 			var alpha := 0.14 + 0.12 * sin(time * 2.4 + index)
 			box(Rect2(Vector2(x, y).round(), Vector2.ONE), Color(GOLD, alpha))
+	elif room in ["ironwood", "signal", "empty_wells", "guildhall", "ledger_registry", "wyrm_auction",
+			"flint_court", "clock_chamber", "clutch_room"]:
+		var dust := GOLD
+		if room in ["empty_wells", "guildhall"]:
+			dust = Color("#8cbec5")
+		elif room in ["clock_chamber", "clutch_room"]:
+			dust = Color("#b098e1")
+		elif room in ["ironwood", "signal"]:
+			dust = MINT
+		for index in range(7):
+			var x := 23.0 + fposmod(index * 51.0 + time * (3.0 + index % 2), 338.0)
+			var y := 176.0 - fposmod(index * 29.0 + time * (2.0 + index % 3), 108.0)
+			box(Rect2(Vector2(x, y).round(), Vector2.ONE), Color(dust, 0.2 + 0.09 * sin(time + index)))
+
 
 func room_background() -> Texture2D:
 	return BACKGROUNDS[room]
@@ -1144,7 +1158,11 @@ func draw_hud() -> void:
 	box(Rect2(0, 0, 384, 29), INK)
 	box(Rect2(0, 28, 384, 1), Color("#755146"))
 	label_at(Vector2(11, 12), room_title(), 9, GOLD)
-	label_at(Vector2(11, 24), key_copy(objective_text()), 8)
+	label_at(Vector2(11, 11), room_title(), 7, Color("#c6b2ac"))
+	var objective := key_copy(objective_text())
+	var objective_width := font.get_string_size(objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var objective_size := 7 if objective_width > 305.0 else 8
+	label_at(Vector2(11, 24), objective, objective_size)
 	for index in range(health_capacity()):
 		var x := float(323 + index * 10)
 		draw_chapter_prop(Art.HEART if index < health else Art.EMPTY_HEART, Vector2(x + 4, 11))
@@ -1170,7 +1188,7 @@ func draw_hud() -> void:
 		label_at(Vector2(304, 210), gear, 8, MINT)
 
 func room_title() -> String:
-	return ROOM_NAMES[room]
+	return ROOM_NAMES.get(room, room.capitalize())
 
 func objective_text() -> String:
 	if step == "boss" and valve_open:

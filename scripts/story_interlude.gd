@@ -28,6 +28,7 @@ const CHAPTER_BEATS := {
 	"wyrm_intro": {"style": "auction", "focus": Vector2(189, 113), "duration": 3.6, "caption": "LOT SEVEN / ONE PRESSURE REGULATOR"},
 	"crumbs_intro": {"style": "toast", "focus": Vector2(260, 105), "duration": 3.7, "caption": "SIR CRUMBS / BREAKFAST DIVISION"},
 	"second_window": {"style": "window_rising", "focus": Vector2(321, 121), "duration": 4.0, "caption": "ONE DISTRICT HAS WATER. SO DOES MELAKA."},
+	"clutch_evidence": {"style": "window_rising", "focus": Vector2(104, 96), "duration": 2.6, "caption": "INTAKE VIEW / MELAKA, 1997"},
 	"last_recording": {"style": "tape", "focus": Vector2(304, 95), "duration": 4.6, "caption": "MELAKA / ONE LAST TAPE"},
 }
 

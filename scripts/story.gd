@@ -201,7 +201,7 @@ const SCENES := {
 		["AUDITOR WYRM", "Lot Seven. Do I hear a hundred crowns?"],
 		["RAY", "Section Seven. Public use in a water emergency. There are people queueing at empty wells."],
 		["AUDITOR WYRM", "I take written objections. Your floor is hereby repossessed."],
-		["BRAKKA", "Clear the marked lots. When his stamp jams, strike the clasp under his chin."],
+		["BRAKKA", "Clear the marked lots, or file a claim at the little desk while he posts notice. Let's see him stamp his own paperwork."],
 	],
 	"regulator_released": [
 		["AUDITOR WYRM", "Fine. The regulator is released under Section Seven. I keep the receipt."],

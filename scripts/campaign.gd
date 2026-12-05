@@ -389,7 +389,7 @@ func tick_twins(delta: float) -> void:
 				twins_state = "tell"
 				twins_target = ray
 				twins_time = 1.85 if twins_hp > 2 else 1.4
-				tone.play("charge")
+				tone.play("twin_knock")
 		"tell":
 			if twins_time <= 0.0:
 				twins_state = "swing"
@@ -459,7 +459,9 @@ func objective_text() -> String:
 		"toll_fight":
 			if twins_state == "open":
 				return "Strike the exposed toll buckle."
-			return "Go to the carriage bell. Ring it when the Twins wind up."
+			if twins_state == "tell":
+				return "They're winding up. Ring the carriage bell now!"
+			return "Get to the carriage bell before the Twins wind up."
 		"toll_loot": return "Collect the bent toll-bar hook."
 		"forge_hook": return "Craft the Bridgehook at Brakka's depot bench."
 		"leave_depot": return "Follow the east tracks to the signal gorge."

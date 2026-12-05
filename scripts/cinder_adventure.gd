@@ -141,7 +141,7 @@ var cage_state := "sleep"
 var cage_timer := 0.0
 var cage_aim := Vector2.ZERO
 var canteen_loot := false
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const CHECKPOINTS := {
 	"shop": ["shop", "shop_clock", Vector2(90, 143), "shop_repair", "Melaka / Cassette Shop"],
 	"workshop": ["workshop", "brakka", Vector2(116, 145), "workshop_arrival", "Grimhollow / Workshop"],
@@ -152,12 +152,23 @@ const CHECKPOINTS := {
 	"pommel": ["workshop", "cinder_explore", WORKBENCH, "", "Cinder Ward / Workshop"],
 	"departure": ["ironwood", "tram_parts", Vector2(0, 0), "", "Chapter 2 / Ironwood Arrival"],
 }
-const SAVE_FLAGS := ["cinder_active", "hinge", "hinge_intact", "bladder", "forged", "stores_key",
+const LEGACY_FLAGS := ["cinder_active", "hinge", "hinge_intact", "bladder", "forged", "stores_key",
 	"cooling_blocked", "cooling_valve", "dispatch_valve", "bulkhead_clear", "tool_loan", "cage_cleared",
 	"service_hatch", "gantry_clear", "gantry_reward", "pump_running", "pump_reward", "spring_repaired",
 	"depot_clear", "foreman_defeated", "clock_identified", "departure_discussed", "merchant_met",
 	"lunch_returned", "hub_past", "hub_walkman_ready", "canteen_loot", "coupling_found", "coupling_fitted"]
-const SAVE_NUMBERS := {"scrap": 9999, "pending_hearts": 1, "bonus_hearts": 2}
+const SAVE_FLAGS := LEGACY_FLAGS + [
+	"chapter_two", "belt", "valve_wheel", "cart_pushed", "hook_part", "bridgehook", "bridge_open",
+	"far_loot_collected", "echo_listened", "echo_cache_taken",
+	"chapter_three", "city_bridge", "pipe_clear", "sluice_bridge", "dama_free", "pearl", "ink_guard", "mark_revealed",
+	"chapter_four", "ledger_visible", "auction_bridge", "weight_loot", "has_regulator", "counterweight_core",
+	"chapter_five", "regulator_fitted", "keep_gate_open", "feather", "feather_spring", "rampart_open",
+	"chapter_six", "cocoon", "ratchet", "annex_bridge",
+]
+const LEGACY_NUMBERS := {"scrap": 9999, "pending_hearts": 1, "bonus_hearts": 2}
+const SAVE_NUMBERS := {"scrap": 9999, "pending_hearts": 1, "bonus_hearts": 2, "opened_latches": 2}
+const CampaignCheckpoints = preload("res://scripts/campaign_checkpoints.gd")
+
 const FEED_PIPE := [Vector2(280, 99), Vector2(280, 85), Vector2(345, 85), Vector2(345, 109)]
 var save_path := "user://chapter_checkpoint.dat"
 var prefs_path := "user://presentation.cfg"
@@ -179,7 +190,10 @@ func _ready() -> void:
 	title_menu.reduced_motion = reduced_motion
 
 func checkpoint_name() -> String:
-	return "" if saved_checkpoint.is_empty() else CHECKPOINTS[saved_checkpoint["id"]][4]
+	return "" if saved_checkpoint.is_empty() else checkpoint_anchor(saved_checkpoint["id"])[4]
+
+func checkpoint_anchor(id: String) -> Array:
+	return CHECKPOINTS.get(id, CampaignCheckpoints.ANCHORS.get(id, []))
 
 func play_opening_intro() -> void:
 	# Commit the replacement at the first actual gameplay checkpoint, not on menu selection.
@@ -193,20 +207,23 @@ func read_checkpoint() -> Dictionary:
 	if file == null or file.get_length() > 32768:
 		return {}
 	var data = file.get_var(false)
-	if not data is Dictionary or data.get("version") != SAVE_VERSION or not CHECKPOINTS.has(data.get("id")):
+	if not data is Dictionary or not data.get("id") is String or not data.get("rooms") is Array:
 		return {}
-	if not data.get("rooms") is Array:
+	var version = data.get("version")
+	if version not in [1, SAVE_VERSION] or checkpoint_anchor(data["id"]).is_empty():
 		return {}
-	for flag: String in SAVE_FLAGS:
+	if version == 1 and not CHECKPOINTS.has(data["id"]):
+		return {}
+	for flag: String in (LEGACY_FLAGS if version == 1 else SAVE_FLAGS):
 		if not data.get(flag) is bool:
 			return {}
-	for key: String in SAVE_NUMBERS:
+	for key: String in (LEGACY_NUMBERS if version == 1 else SAVE_NUMBERS):
 		if not data.get(key) is int:
 			return {}
 	return data
 
 func mark_checkpoint(id: String) -> void:
-	if not campaign_saves or not CHECKPOINTS.has(id) or not saved_siding_step.is_empty():
+	if not campaign_saves or checkpoint_anchor(id).is_empty() or not saved_siding_step.is_empty():
 		return
 	var data := {"version": SAVE_VERSION, "id": id, "rooms": visited.keys()}
 	for flag: String in SAVE_FLAGS:
@@ -232,7 +249,7 @@ func resume_checkpoint() -> void:
 		return
 	campaign_saves = true
 	var id: String = saved_checkpoint["id"]
-	var anchor: Array = CHECKPOINTS[id]
+	var anchor := checkpoint_anchor(id)
 	for flag: String in SAVE_FLAGS:
 		set(flag, saved_checkpoint.get(flag, false) == true)
 	for key: String in SAVE_NUMBERS:
@@ -256,6 +273,8 @@ func resume_checkpoint() -> void:
 		go_cinder(anchor[0], anchor[2])
 	else:
 		enter(anchor[0], anchor[2])
+	if CampaignCheckpoints.ANCHORS.has(id):
+		restore_campaign_encounter()
 	if id == "boss":
 		boss_time = 1.4
 	if id == "aftermath":
@@ -265,10 +284,61 @@ func resume_checkpoint() -> void:
 	if not anchor[3].is_empty():
 		say_scene(anchor[3])
 
+func restore_campaign_encounter() -> void:
+	match step:
+		"tram_parts":
+			if not valve_wheel:
+				spawn_imp(Vector2(211, 111), 3)
+		"ride_tram":
+			spawn_imp(Vector2(300, 128), 2, 1.0)
+		"reveal_mark":
+			spawn_imp(Vector2(178, 109), 2, 0.0)
+		"leave_depot", "forge_hook":
+			twins_hp = 0
+			twins_state = "down"
+		"leave_court":
+			kraken_hp = 0
+		"take_regulator", "craft_counterweight", "enter_drain":
+			wyrm_hp = 0
+			wyrm_state = "down"
+		"craft_feather", "enter_rampart":
+			crumbs_hp = 0
+			crumbs_state = "landed"
+		"clutch_access":
+			moth_hp = 0
+		"story_complete", "annex_complete":
+			complete = true
+	# A hand-edited save should never place Ray inside room geometry.
+	if blocked(ray) and step not in ["story_complete", "annex_complete"]:
+		for y in [145, 125, 155, 105, 172]:
+			for x in [60, 85, 120, 301]:
+				var candidate := Vector2(x, y)
+				if not blocked(candidate):
+					ray = candidate
+					return
+
+func save_campaign_milestone() -> void:
+	if title_screen or not campaign_saves or cinder_active or not saved_siding_step.is_empty():
+		return
+	var id := room + "/" + step
+	if not CampaignCheckpoints.ANCHORS.has(id):
+		return
+	# Do not save a finale before its last exchange is read.
+	if step == "story_complete" and not complete:
+		return
+	var latches := opened_latches if room == "vault_drain" else 0
+	var fingerprint := "%s/%s/%s/%d" % [id, belt, echo_cache_taken, latches]
+	fingerprint += "/%s/%s/%s" % [cart_pushed, valve_wheel, far_loot_collected]
+	if fingerprint != latest_milestone:
+		latest_milestone = fingerprint
+		mark_checkpoint(id)
+
+var latest_milestone := ""
 var unseen_save_label := 0.0
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	save_campaign_milestone()
 	if dialogue.is_empty() and not paused:
 		unseen_save_label = maxf(0.0, unseen_save_label - delta)
 
